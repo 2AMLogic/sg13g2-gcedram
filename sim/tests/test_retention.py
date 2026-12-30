@@ -1,6 +1,7 @@
 """Checks on the loaded-column generator and reducer. Needs no PDK or ngspice."""
 
 import copy
+import hashlib
 import json
 import sys
 import unittest
@@ -34,6 +35,30 @@ class Netlist(unittest.TestCase):
             self.assertEqual(text, gen.netlist(name, 1.2))
             reads = [d for d in gen.mos_devices(text) if d[2][0] == "rbl_d1h0"]
             self.assertEqual(len(reads), gen.ROWS)
+
+    def test_reference_node_carries_the_same_transistor_gates(self):
+        for name, (topo, *_rest) in gen.CANDIDATES.items():
+            with self.subTest(name):
+                devices = gen.mos_devices(gen.netlist(name, 1.2))
+                gates = lambda node: sorted(n for n, _m, t in devices if t[1] == node)
+                real = [n.replace("_d1h0_0", "") for n in gates("sn_d1h0")]
+                column = "d1h0" if topo == "2t" else "d0h0"
+                ref = [n.replace(f"_{column}_ref", "") for n in gates(f"ref_{column}")]
+                self.assertEqual(ref, real)
+
+    def test_selected_rwl_coupling_stays_between_rbl_and_rwl(self):
+        for name in gen.CANDIDATES:
+            with self.subTest(name):
+                bit = gen.load_bit(name)
+                cards = dict((x.split()[0], x.split()[1:])
+                             for x in gen.netlist(name, 1.2).splitlines()
+                             if x.startswith("Crbl"))
+                self.assertEqual(cards["Crblrwl_d1h0"][:2], ["rbl_d1h0", "rwl"])
+                total = float(cards["Crbl_d1h0"][2]) + float(cards["Crblrwl_d1h0"][2])
+                self.assertAlmostEqual(
+                    total, gen.ROWS * bit["rbl_per_row"]
+                    + (gen.ROWS - 1) * bit["sn"]["RBL"] + gen.C_SA, delta=1e-20)
+        self.assertAlmostEqual(gen.load_bit("gc2t_hv")["rbl_rwl"], 92.8309e-18, delta=1e-21)
 
     def test_edges_stay_distinct_at_the_longest_hold(self):
         line = next(x for x in gen.netlist("gc2t_lv", 1.2).splitlines() if x.startswith("Vrwl "))
@@ -86,18 +111,75 @@ class Retention(unittest.TestCase):
         self.assertEqual(analyze.retention(margins), (gen.READ_TIMES[1], gen.READ_TIMES[2]))
 
 
+class Completeness(unittest.TestCase):
+    REQUIRED = {"a", "b"}
+
+    def corners(self):
+        return [{"process": f"mos_{p}", "temperature_c": t, "corner_id": f"{p}/{t}/{i}",
+                 "status": "pass", "diagnostics": [], "monte_carlo": {"sample_index": i},
+                 "measurements": [{"name": n, "value": 0.5} for n in ("a", "b")]}
+                for p in gen.PROCESSES for t in gen.TEMPS for i in range(2)]
+
+    def problems(self, corners):
+        return [e["problem"] for e in analyze.collect("s", corners, self.REQUIRED, 2)[1]]
+
+    def test_a_complete_grid_has_no_problem(self):
+        self.assertEqual(self.problems(self.corners()), [])
+
+    def test_every_kind_of_hole_is_reported(self):
+        def edit(change):
+            corners = self.corners()
+            change(corners)
+            return self.problems(corners)
+
+        self.assertEqual(edit(lambda c: c.pop()), ["absent unit"])
+        self.assertEqual(edit(lambda c: c.append(copy.deepcopy(c[0]))), ["duplicated unit"])
+        self.assertEqual(edit(lambda c: c[0]["monte_carlo"].update(sample_index=2)),
+                         ["unexpected unit", "absent unit"])
+        self.assertEqual(edit(lambda c: c[0].update(status="error")), ["status"])
+        self.assertEqual(edit(lambda c: c[0]["measurements"].pop()),
+                         ["missing or non-finite measurement"])
+        for value in (None, float("nan"), float("inf")):
+            with self.subTest(value):
+                self.assertEqual(edit(lambda c: c[0]["measurements"][0].update(value=value)),
+                                 ["missing or non-finite measurement"])
+
+    def test_one_error_withholds_every_conclusion(self):
+        requests = {"gc3t_lv_1.20v": gen.netlist("gc3t_lv", 1.2)}
+        report = {"corners": []}
+        original = analyze.check_identity
+        digest = hashlib.sha256(requests["gc3t_lv_1.20v"].encode()).hexdigest()
+        analyze.check_identity = lambda _r, _p: {"netlist_sha256": digest}
+        try:
+            _rows, points, soa, _id, errors = analyze.analyze(
+                {"gc3t_lv_1.20v": lambda: report}, requests, {}, 1)
+        finally:
+            analyze.check_identity = original
+        self.assertEqual((points, soa, len(errors)), ([], {}, 15))
+
+
+class Scope(unittest.TestCase):
+    def test_seed_comes_from_the_requests_and_all_jobs_agree(self):
+        requests = {s: gen.request("gc3t_lv", 1.2, "n.cir", 3, 7) for s in ("a", "b")}
+        self.assertEqual(analyze.run_scope(requests)["seed"], 7)
+        requests["b"] = gen.request("gc3t_lv", 1.2, "n.cir", 3, 8)
+        with self.assertRaises(analyze.Bad):
+            analyze.run_scope(requests)
+
+
 class Identity(unittest.TestCase):
     def setUp(self):
         self.pins = json.loads((SIM / "pdk.json").read_text())["model_sha256"]
-        name = "sg13g2_moslv_mismatch.lib"
-        pin = self.pins[f"libs.tech/ngspice/models/{name}"]
+        files = [(k.rsplit("/", 1)[1], v) for k, v in self.pins.items()]
         self.report = {"environment": {
-            "staged_model_inputs": [{"name": name, "sha256": pin, "source_sha256": pin}],
+            "staged_model_inputs": [{"name": n, "sha256": v, "source_sha256": v}
+                                    for n, v in files],
             "osdi_preload_runner_resolved": [{"sha256": analyze.OSDI_SHA256}],
             "monte_carlo": {"family_mismatch": [{"family": "mosfet", "active": True}]},
             "engine_version": "47", "engine_build": {"binary_sha256": "x"},
             "netlist_sha256": "x", "request_identity": "x",
-            "remote": {"runner_model_inputs": [{"name": name, "sha256": pin}], "job_id": "j",
+            "remote": {"runner_model_inputs": [{"name": n, "sha256": v} for n, v in files],
+                       "job_id": "j",
                        "runner_klt_version": "x", "client_klt_version": "x"}}}
 
     def test_pinned_inputs_pass_and_any_other_file_is_refused(self):
@@ -112,6 +194,16 @@ class Identity(unittest.TestCase):
                 for key in path[:-1]:
                     node = node[key]
                 node[path[-1]] = value
+                with self.assertRaises(analyze.Bad):
+                    analyze.check_identity(bad, self.pins)
+
+    def test_a_manifest_that_omits_a_dependency_is_refused(self):
+        for keep in (slice(0, 0), slice(1, None)):
+            with self.subTest(keep):
+                bad = copy.deepcopy(self.report)
+                env = bad["environment"]
+                env["staged_model_inputs"] = env["staged_model_inputs"][keep]
+                env["remote"]["runner_model_inputs"] = env["remote"]["runner_model_inputs"][keep]
                 with self.assertRaises(analyze.Bad):
                     analyze.check_identity(bad, self.pins)
 

@@ -88,6 +88,9 @@ def bit_model(ext: dict, topo: str) -> dict:
             if name in key and not key & own_sn:
                 line += value
     rbl_per_row = line / (2 * 4)
+    # RBL to its own row's RWL: part of rbl_per_row, but that wire switches for
+    # the selected row, so netlist() moves one row of it onto the driven node.
+    rbl_rwl = sum(ext["caps"][frozenset((f"RBL{c}", f"RWL{r}"))] for r, c in bits) / len(bits)
 
     def fet(gate: str, term: str):
         (found,) = [f for f in ext["fets"] if f["gate"] == gate and term in f["terms"]]
@@ -106,7 +109,8 @@ def bit_model(ext: dict, topo: str) -> dict:
         sel, _ = fet("RWL1", "RBL1")
         geom["read"] = (sel["RBL1"], sel[node])
         mid = ext["nodes"][node] + sum(v for k, v in ext["caps"].items() if node in k)
-    return {"sn": sn, "rbl_per_row": rbl_per_row, "mid": mid, "geom": geom}
+    return {"sn": sn, "rbl_per_row": rbl_per_row, "rbl_rwl": rbl_rwl,
+            "mid": mid, "geom": geom}
 
 
 def load_bit(candidate: str) -> dict:
@@ -170,8 +174,12 @@ def netlist(candidate: str, vdd: float) -> str:
             lines.append(f"Vwwlu_{k} wwlu_{k} 0 {fmt(hold)}")
             lines.append(f"Spre_{k} vdd rbl_{k} pre 0 swmod on")
             # RBL: line + sense amp + coupling to the 63 unselected (ideally held) SNs.
-            cbl = ROWS * bit["rbl_per_row"] + (ROWS - 1) * sn["RBL"] + C_SA
+            # The selected RWL switches after RBL is released: keep that mutual
+            # capacitance between the two driven nodes, not in the shunt load.
+            cbl = (ROWS * bit["rbl_per_row"] - bit["rbl_rwl"]
+                   + (ROWS - 1) * sn["RBL"] + C_SA)
             lines.append(f"Crbl_{k} rbl_{k} 0 {fmt(cbl)}")
+            lines.append(f"Crblrwl_{k} rbl_{k} rwl {fmt(bit['rbl_rwl'])}")
             # Selected cell (mismatch-sampled write and read devices).
             s = f"sn_{k}"
             lines.append(fet_line(f"mw_{k}", (f"wbl_{k}", f"wwl_{k}", s, "0"),
@@ -193,6 +201,21 @@ def netlist(candidate: str, vdd: float) -> str:
                                   ("WBL", "vdd"), ("RBL", f"rbl_{k}"), ("VSS", "0")):
                     if sn[tag]:
                         lines.append(f"Cref_{k}_{tag} {r} {node} {fmt(sn[tag])}")
+                # The same read/storage transistors as a real cell, so the
+                # reference node carries its gate load. Their RBL side sits at
+                # the idle (precharged) level and adds nothing to the column.
+                b = f"rblref_{k}"
+                lines.append(f"Vrblref_{k} {b} 0 {fmt(vdd)}")
+                if topo == "2t":
+                    lines.append(fet_line(f"mr_{k}_ref", (b, r, "rwlu", "0"),
+                                          "sg13_lv_nmos", 0.13e-6, geom["read"]))
+                else:
+                    m = f"mid_{k}_ref"
+                    lines.append(fet_line(f"ms_{k}_ref", (m, r, "0", "0"),
+                                          "sg13_lv_nmos", 0.13e-6, geom["store"]))
+                    lines.append(fet_line(f"mr_{k}_ref", (b, "rwlu", m, "0"),
+                                          "sg13_lv_nmos", 0.13e-6, geom["read"]))
+                    lines.append(f"Cmid_{k}_ref {m} 0 {fmt(bit['mid'])}")
                 lines += [f"Eref_{k} buf_{k} 0 {r} 0 1",
                           f"Sref_{k} buf_{k} hold_{k} smp 0 swmod on",
                           f"Chold_{k} hold_{k} 0 1e-12",

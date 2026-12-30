@@ -2,7 +2,9 @@
 """Reduce the `klt sim` reports of the loaded-column grid into a record (issue #8).
 
 Standard library only. Refuses to write a record if any run used a model or
-OSDI file other than the pinned one, or if the grid is incomplete.
+OSDI file other than the pinned one. An incomplete grid (a missing, duplicated,
+errored or non-finite run) is recorded with its diagnostics only, without any
+worst-case or SOA conclusion, and the exit status is non-zero.
 """
 
 from __future__ import annotations
@@ -39,6 +41,12 @@ def check_identity(report: dict, pins: dict) -> dict:
     remote = env["remote"]
     staged = {f["name"]: f for f in env["staged_model_inputs"]}
     ran = {f["name"]: f["sha256"] for f in remote["runner_model_inputs"]}
+    prefix = "libs.tech/ngspice/models/"
+    required = sorted(k[len(prefix):] for k in pins if k.startswith(prefix))
+    for label, files in (("staged", env["staged_model_inputs"]),
+                         ("runner", remote["runner_model_inputs"])):
+        if not required or sorted(f["name"] for f in files) != required:
+            raise Bad(f"{label} model manifest does not cover exactly the pinned files")
     if ran != {n: f["sha256"] for n, f in staged.items()}:
         raise Bad("worker model files differ from the staged ones")
     for name, f in staged.items():
@@ -128,8 +136,58 @@ def spread(values: list) -> float:
     return statistics.pstdev(values) if len(values) > 1 else 0.0
 
 
+def run_scope(requests: dict) -> dict:
+    """Samples, seed and PVT scope as requested; every job must agree."""
+    scopes = {stem: {"monte_carlo": r["monte_carlo"],
+                     "processes": [p["name"] for p in r["corners"]["process"]],
+                     "temperature_c": r["corners"]["temperature_c"]}
+              for stem, r in requests.items()}
+    first = next(iter(scopes.values()))
+    for stem, scope in scopes.items():
+        if scope != first:
+            raise Bad(f"{stem}: seed or scope differs between the jobs")
+    if (first["processes"] != [f"mos_{p}" for p in gen.PROCESSES]
+            or first["temperature_c"] != list(gen.TEMPS)):
+        raise Bad("the requests do not cover the 45-point PVT grid")
+    return first["monte_carlo"]
+
+
+def finite(x) -> bool:
+    return isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x)
+
+
+def collect(stem: str, corners: list, required: set, samples: int) -> tuple[dict, list]:
+    """Units by (process, temperature) and index, plus every completeness problem."""
+    expected = {(f"mos_{p}", t, i) for p in gen.PROCESSES for t in gen.TEMPS
+                for i in range(samples)}
+    seen, units, errors = set(), {}, []
+    for c in corners:
+        unit = (c["process"], c["temperature_c"], c["monte_carlo"]["sample_index"])
+        v = lower_names(c["measurements"])
+        bad = sorted(n for n in required if not finite(v.get(n)))
+        problem = ("unexpected unit" if unit not in expected else
+                   "duplicated unit" if unit in seen else
+                   "status" if c["status"] != "pass" else
+                   "missing or non-finite measurement" if bad else None)
+        seen.add(unit)
+        if problem:
+            errors.append({"stem": stem, "corner": c["corner_id"], "sample": unit[2],
+                           "problem": problem, "status": c["status"],
+                           "measurements": bad[:5], "bad_measurements": len(bad),
+                           "codes": sorted({d["code"] for d in c["diagnostics"]})})
+            continue
+        units.setdefault(unit[:2], {})[unit[2]] = v
+    errors += [{"stem": stem, "corner": f"{p}/{t}", "sample": i, "problem": "absent unit"}
+               for p, t, i in sorted(expected - seen)]
+    return units, errors
+
+
 def analyze(reports: dict, netlists: dict, pins: dict, samples: int):
-    """reports: stem -> callable returning the report dict (loaded one at a time)."""
+    """reports: stem -> callable returning the report dict (loaded one at a time).
+
+    With any error, points and soa come back empty: no conclusion is drawn from
+    a partial grid.
+    """
     rows, points, soa, identity, errors = [], [], {}, {}, []
     for stem, load in reports.items():
         report = load()
@@ -138,27 +196,20 @@ def analyze(reports: dict, netlists: dict, pins: dict, samples: int):
         if identity[stem]["netlist_sha256"] != hashlib.sha256(netlists[stem].encode()).hexdigest():
             raise Bad(f"{stem}: the report is for another netlist")
         limits, partners = soa_limits(netlists[stem])
-        units = {}
-        for c in report["corners"]:
-            key = (c["process"], c["temperature_c"])
-            index = c["monte_carlo"]["sample_index"]
-            v = lower_names(c["measurements"])
-            if any(x is None for x in v.values()) or c["status"] != "pass":
-                errors.append({"stem": stem, "corner": c["corner_id"], "status": c["status"],
-                               "codes": sorted({d["code"] for d in c["diagnostics"]})})
-                continue
-            units.setdefault(key, {})[index] = v
-            for column, pair, peak, limit in stresses(v, limits, partners):
-                entry = soa.setdefault((candidate, vdd, column, pair),
-                                       {"limit": limit, "peak": 0.0, "violations": 0, "units": 0})
-                entry["units"] += 1
-                entry["peak"] = max(entry["peak"], peak)
-                entry["violations"] += peak > limit + 1e-9
+        required = {m["name"].lower()
+                    for m in gen.measurements() + gen.soa_measurements(netlists[stem])}
+        units, problems = collect(stem, report["corners"], required, samples)
         del report
-        expected = {(f"mos_{p}", t) for p in gen.PROCESSES for t in gen.TEMPS}
-        have = {(p, int(t)) for (p, t), u in units.items() if len(u) == samples}
-        if have != expected and not errors:
-            raise Bad(f"{stem}: incomplete grid ({len(have)}/45 points with {samples} samples)")
+        errors += problems
+        for by_index in units.values():
+            for v in by_index.values():
+                for column, pair, peak, limit in stresses(v, limits, partners):
+                    entry = soa.setdefault((candidate, vdd, column, pair),
+                                           {"limit": limit, "peak": 0.0, "violations": 0,
+                                            "units": 0})
+                    entry["units"] += 1
+                    entry["peak"] = max(entry["peak"], peak)
+                    entry["violations"] += peak > limit + 1e-9
         for (process, temp), by_index in sorted(units.items()):
             vals = [by_index[i] for i in sorted(by_index)]
             for column, data, hold in COLUMNS:
@@ -184,7 +235,20 @@ def analyze(reports: dict, netlists: dict, pins: dict, samples: int):
                         "sn1_written_sigma": spread([v[f"sn0_d1h{h}"] for v in vals]),
                         "rbl1_sigma_first": spread(one[0]),
                     })
+    if errors:
+        points, soa = [], {}
     return rows, points, soa, identity, errors
+
+
+def incomplete_summary(errors: list, meta: dict) -> str:
+    out = ["# Loaded-column retention: INCOMPLETE run", "", meta["intro"], "",
+           f"{len(errors)} runs are absent, duplicated, errored or lack a finite measurement. "
+           "**No worst-case retention, read margin or SOA conclusion is drawn.** Every "
+           "problem is listed in `record.json`; the first ones:", "",
+           "| Job | Corner | Sample | Problem |", "|---|---|---|---|"]
+    out += [f"| {e['stem']} | {e['corner']} | {e['sample']} | {e['problem']} |"
+            for e in errors[:20]]
+    return "\n".join(out) + "\n"
 
 
 def header() -> list:
@@ -314,8 +378,8 @@ LIMITS_TEXT = """## Assumptions and limits
 
 - One protocol, not an optimised one: write 5 ns (WWL to VDD + 0.3 V LV, VDD + 1.2 V HV), then WBL held at the level opposite the stored bit; RBL precharged to VDD through a switch, released 1 ns before the read wordline edge; sensed 1, 4 and 16 ns after it. Sense-amplifier load 2 fF (assumed). Ideal wordline, bitline and supply drivers.
 - Reads are non-restoring and sequential on one storage node, so a later read follows the earlier ones.
-- 64 rows: the selected cell and 63 unselected read devices with individual mismatch. Unselected storage nodes are held at the level written into a reference "1" cell (2T data-1 column: clamps RBL; 3T data-0 column: stack leakage) or at 0 V. Their write devices are not instantiated (they load only the ideally driven WBL).
-- Capacitances: Magic control extraction of the interior bit (#7), nominal only, no capacitance corners, temperature or mismatch, no contact coupling; neighbour storage nodes and lines are treated as AC ground; no wire resistance. Diffusion area and perimeter are the drawn ones.
+- 64 rows: the selected cell and 63 unselected read devices with individual mismatch. Unselected storage nodes are held at the level written into a reference "1" cell (2T data-1 column: clamps RBL; 3T data-0 column: stack leakage) or at 0 V. The reference cell has the same write, storage and read transistors and extracted capacitances as a real one, its RBL side held at VDD. Their write devices are not instantiated (they load only the ideally driven WBL).
+- Capacitances: Magic control extraction of the interior bit (#7), nominal only, no capacitance corners, temperature or mismatch, no contact coupling; neighbour storage nodes and lines are treated as AC ground, except that the RBL coupling to the selected RWL is kept between those two driven nodes; no wire resistance. Diffusion area and perimeter are the drawn ones.
 - No adjacent-column coupling, no alternating-WBL activity during hold (the static opposite level is used), no supply noise, no sense-amplifier offset (the 100 mV threshold stands in for it).
 - The sample count is small: min/max over the samples is not a yield or sigma claim.
 - LV gate, subthreshold, GIDL and junction leakage are whatever PSP103 evaluates; **HV gate current is zero in the PDK model and is not evidence of low leakage.** `gmin` is 1e-15 S.
@@ -330,17 +394,17 @@ def git_head() -> str:
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("run", type=Path, help="directory with the netlists, requests and out/")
-    ap.add_argument("--samples", type=int, default=24)
-    ap.add_argument("--seed", type=int, default=20261230)
     args = ap.parse_args()
     pins = json.loads((HERE.parent / "pdk.json").read_text())["model_sha256"]
     stems = [gen.stem(c, v) for c in gen.CANDIDATES for v in gen.SUPPLIES]
     reports, netlists = {}, {}
+    requests = {s: json.loads((args.run / f"{s}.json").read_text()) for s in stems}
+    mc = run_scope(requests)
     for stem in stems:
         path = args.run / "out" / stem / "report.json"
         reports[stem] = lambda p=path: json.loads(p.read_text())
         netlists[stem] = (args.run / f"{stem}.cir").read_text()
-    rows, points, soa, identity, errors = analyze(reports, netlists, pins, args.samples)
+    rows, points, soa, identity, errors = analyze(reports, netlists, pins, mc["n"])
 
     now = dt.datetime.now(dt.timezone.utc)
     head = git_head()
@@ -348,15 +412,16 @@ def main() -> None:
     rec.mkdir(parents=True)
     any_id = next(iter(identity.values()))
     meta = {
-        "samples": args.samples,
+        "samples": mc["n"],
         "intro": (f"Commit {head}, {now:%Y-%m-%d %H:%M} UTC. PDK IHP-Open-PDK v0.3.0; "
                   f"{any_id['engine']}; klt runner {any_id['runner_klt']}, client "
                   f"{any_id['client_klt']}. 3 candidates x 45 PVT points (tt/ss/ff/sf/fs, "
-                  f"-40/27/125 C, 1.08/1.20/1.32 V) x {args.samples} mismatch samples, seed "
-                  f"{args.seed} (`seed_scope: point`), run through `klt sim` on the Spot batch fleet."),
+                  f"-40/27/125 C, 1.08/1.20/1.32 V) x {mc['n']} mismatch samples, seed "
+                  f"{mc['seed']} (`seed_scope: {mc['seed_scope']}`), run through `klt sim` on the Spot batch fleet."),
         "limits": LIMITS_TEXT,
     }
-    (rec / "summary.md").write_text(summary(points, soa, errors, meta))
+    (rec / "summary.md").write_text(incomplete_summary(errors, meta) if errors
+                                    else summary(points, soa, errors, meta))
 
     def gz(name: str, text: str):
         with open(rec / name, "wb") as raw, gzip.GzipFile(fileobj=raw, mode="wb", mtime=0) as z:
@@ -377,18 +442,20 @@ def main() -> None:
     gz("soa.csv.gz", buf.getvalue())
     for stem in stems:
         gz(f"{stem}.cir.gz", netlists[stem])
-    request = json.loads((args.run / f"{stems[0]}.json").read_text())
+    request = dict(requests[stems[0]])
     request.pop("measurements")
     record = {
-        "commit": head, "created_utc": now.isoformat(), "samples": args.samples,
-        "seed": args.seed, "threshold_v": THRESHOLD_V, "threshold_status": "provisional",
+        "commit": head, "created_utc": now.isoformat(), "samples": mc["n"],
+        "seed": mc["seed"], "complete": not errors, "threshold_v": THRESHOLD_V, "threshold_status": "provisional",
         "read_times_s": gen.READ_TIMES, "sense_delays_s": gen.SENSE_DELAYS,
         "osdi_sha256": OSDI_SHA256, "soa_limits_v": gen.SOA_LIMITS,
-        "soa_violations": sum(e["violations"] for e in soa.values()),
+        "soa_violations": None if errors else sum(e["violations"] for e in soa.values()),
         "errors": errors, "request_template": request, "runs": identity,
     }
     (rec / "record.json").write_text(json.dumps(record, indent=1) + "\n")
     print(rec)
+    if errors:
+        raise SystemExit(f"incomplete run: {len(errors)} problems, no conclusion recorded")
 
 
 if __name__ == "__main__":

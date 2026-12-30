@@ -10,6 +10,12 @@ with MOS mismatch Monte Carlo.
 | `analyze.py` | checks model identity, reduces the reports, writes a record |
 | `records/<UTC>-<commit>/` | append-only evidence; start at `summary.md` |
 
+A record is only as good as its latest successor: an earlier record stays as
+evidence, and the newest `summary.md` says what it replaces. `analyze.py` takes
+samples and seed from the nine requests, which must agree. An absent,
+duplicated, errored or non-finite run yields a record marked INCOMPLETE, with
+diagnostics and no worst-case or SOA conclusion, and a non-zero exit.
+
 Records hold the netlists, per-sample values (`values.csv.gz`), per-point
 margins (`points.json.gz`), SOA peaks (`soa.csv.gz`) and the run identity
 (`record.json`). Raw `klt` reports (several GB) are not committed.
