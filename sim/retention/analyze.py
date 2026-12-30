@@ -152,6 +152,14 @@ def run_scope(requests: dict) -> dict:
     return first["monte_carlo"]
 
 
+def check_executed(report: dict, mc: dict) -> dict:
+    """The seed and sampling the job ran must be the ones its request states."""
+    ran = report["environment"]["monte_carlo"]
+    if any(ran.get(key) != value for key, value in mc.items()):
+        raise Bad("the report's Monte Carlo seed or scope differs from the request")
+    return report
+
+
 def finite(x) -> bool:
     return isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x)
 
@@ -402,7 +410,7 @@ def main() -> None:
     mc = run_scope(requests)
     for stem in stems:
         path = args.run / "out" / stem / "report.json"
-        reports[stem] = lambda p=path: json.loads(p.read_text())
+        reports[stem] = lambda p=path: check_executed(json.loads(p.read_text()), mc)
         netlists[stem] = (args.run / f"{stem}.cir").read_text()
     rows, points, soa, identity, errors = analyze(reports, netlists, pins, mc["n"])
 

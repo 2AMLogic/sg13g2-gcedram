@@ -166,6 +166,12 @@ class Scope(unittest.TestCase):
         with self.assertRaises(analyze.Bad):
             analyze.run_scope(requests)
 
+    def test_a_report_run_with_another_seed_is_refused(self):
+        mc = gen.request("gc3t_lv", 1.2, "n.cir", 3, 7)["monte_carlo"]
+        analyze.check_executed({"environment": {"monte_carlo": dict(mc)}}, mc)
+        with self.assertRaises(analyze.Bad):
+            analyze.check_executed({"environment": {"monte_carlo": {**mc, "seed": 8}}}, mc)
+
 
 class Identity(unittest.TestCase):
     def setUp(self):
