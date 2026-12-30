@@ -90,7 +90,7 @@ stderr and exits 1. A recorded run still writes its error record first.
 ## Configuration this core reads (block-authored, not shipped here)
 
 - `sim/pdk.json` — required. `{"name": ..., "default_variant": ...,
-  "model_lib": "path/relative/to/variant/dir", "design_include": "...",
+  "model_libs": ["path/relative/to/variant/dir"], "design_include": "...",
   "search_roots": [...]}`. See `pdk.py`'s module docstring for the full
   shape. Discovered install dirs (env var, `PDK_ROOT`, `search_roots`) are
   anchored to an absolute, lexically normalized path (`os.path.abspath`; no
@@ -176,6 +176,14 @@ stderr and exits 1. A recorded run still writes its error record first.
   measurement-only experiment declares `"evidence": {"record_kind":
   "characterization", "data_provenance": "..."}`; its successful report reads
   `CHARACTERIZED` (status `characterized`), never "all spec checks satisfied".
+
+## SG13G2 layer in this repo
+
+`soa.py` (automatic terminal SOA checks) and `integrity.py` (model/OSDI
+verification before every run) are block additions. `pdk.json` uses
+`model_libs` (one per `corners.FAMILIES`: LV, HV) and `osdi`; `tb.json` may
+list `process_sensitive` measurements the selftest requires to move with the
+process corner. See `../README.md`.
 
 ## Running it
 

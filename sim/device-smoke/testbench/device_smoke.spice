@@ -1,0 +1,24 @@
+* SG13G2 device smoke: LV/HV NMOS/PMOS. Every DUT is isolated behind its own
+* ideal sources. See sim/device-smoke/README.md for bias points and methods.
+
+vdd vdd 0 dc {vdd_val}
+vg_off_lv_n g_off_lv_n 0 dc 0 ac 1
+vd_off_lv_n d_off_lv_n 0 dc {vdd_val}
+xoff_lv_n d_off_lv_n g_off_lv_n 0 0 sg13_lv_nmos w=1u l=0.13u ng=1 m=1
+vg_on_lv_n g_on_lv_n 0 dc {vdd_val} ac 1 pulse(0 {vdd_val} 1n 100p 100p 2n 10n)
+xon_lv_n 0 g_on_lv_n 0 0 sg13_lv_nmos w=1u l=0.13u ng=1 m=1
+vg_off_lv_p g_off_lv_p 0 dc {vdd_val} ac 1
+vd_off_lv_p d_off_lv_p 0 dc 0
+xoff_lv_p d_off_lv_p g_off_lv_p vdd vdd sg13_lv_pmos w=1u l=0.13u ng=1 m=1
+vg_on_lv_p g_on_lv_p 0 dc 0 ac 1 pulse({vdd_val} 0 1n 100p 100p 2n 10n)
+xon_lv_p vdd g_on_lv_p vdd vdd sg13_lv_pmos w=1u l=0.13u ng=1 m=1
+vg_off_hv_n g_off_hv_n 0 dc 0 ac 1
+vd_off_hv_n d_off_hv_n 0 dc {vdd_val}
+xoff_hv_n d_off_hv_n g_off_hv_n 0 0 sg13_hv_nmos w=1u l=0.6u ng=1 m=1
+vg_on_hv_n g_on_hv_n 0 dc {vdd_val} ac 1 pulse(0 {vdd_val} 1n 100p 100p 2n 10n)
+xon_hv_n 0 g_on_hv_n 0 0 sg13_hv_nmos w=1u l=0.6u ng=1 m=1
+vg_off_hv_p g_off_hv_p 0 dc {vdd_val} ac 1
+vd_off_hv_p d_off_hv_p 0 dc 0
+xoff_hv_p d_off_hv_p g_off_hv_p vdd vdd sg13_hv_pmos w=1u l=0.5u ng=1 m=1
+vg_on_hv_p g_on_hv_p 0 dc 0 ac 1 pulse({vdd_val} 0 1n 100p 100p 2n 10n)
+xon_hv_p vdd g_on_hv_p vdd vdd sg13_hv_pmos w=1u l=0.5u ng=1 m=1

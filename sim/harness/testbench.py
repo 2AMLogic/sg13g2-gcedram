@@ -218,6 +218,7 @@ MANIFEST_KEYS = (
     "nominal_supply_v",
     "supply_tolerance",
     "temperatures_c",
+    "process_sensitive",
     "corners",
     "analyses",
     "measure",
@@ -464,6 +465,8 @@ class Testbench:
     #: copy derives from these, never from a later read of the live files.
     #: ``None`` only for a hand-built Testbench, which falls back to reading
     #: the live file.
+    #: Measurements the selftest requires to move with the process corner.
+    process_sensitive: tuple[str, ...] = ()
     manifest_bytes: bytes | None = field(default=None, repr=False, compare=False)
     netlist_bytes: bytes | None = field(default=None, repr=False, compare=False)
     #: Run-owned immutable copies written by :func:`freeze`; ``None`` until
@@ -764,6 +767,9 @@ def load(directory: str | Path, extra_keys: tuple[str, ...] = ()) -> Testbench:
     analyses = _manifest_string_array(manifest, manifest_path, "analyses", ("op",), False)
     options = _manifest_string_array(manifest, manifest_path, "options", (), True)
 
+    process_sensitive = _manifest_string_array(
+        manifest, manifest_path, "process_sensitive", (), True)
+
     netlist = directory / _require(manifest, "netlist", manifest_path)
     if not netlist.is_file():
         raise FileNotFoundError(f"{manifest_path}: netlist {netlist} does not exist")
@@ -806,6 +812,10 @@ def load(directory: str | Path, extra_keys: tuple[str, ...] = ()) -> Testbench:
             f"names to limit objects, got {type(raw_checks).__name__}"
         )
     checks = dict(raw_checks)
+    undeclared = [n for n in process_sensitive if n not in measure]
+    if undeclared:
+        raise ValueError(f"{manifest_path}: 'process_sensitive' names unknown "
+                         f"measurement(s): {', '.join(undeclared)}")
     _validate_checks(checks, measure, manifest_path)
 
     extensions = evidence_mod.from_manifest(manifest.get("evidence", {}))
@@ -833,6 +843,7 @@ def load(directory: str | Path, extra_keys: tuple[str, ...] = ()) -> Testbench:
         params=params,
         checks=checks,
         options=options,
+        process_sensitive=process_sensitive,
         evidence=extensions,
         manifest_bytes=manifest_bytes,
         netlist_bytes=netlist_bytes,

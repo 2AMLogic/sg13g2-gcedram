@@ -1,0 +1,201 @@
+{
+  "name": "device-smoke",
+  "netlist": "device_smoke.spice",
+  "description": "LV/HV NMOS/PMOS off-state drain leakage, gate current and gate capacitance with terminal SOA checks",
+  "claim": "Device-level SG13G2 smoke characterization over 5 corners x 3 temperatures x 3 core supplies: models load, LV gate-current mechanisms are active, no terminal SOA violation. Not bitcell retention.",
+  "nominal_supply_v": 1.2,
+  "supply_tolerance": 0.1,
+  "temperatures_c": [
+    -40,
+    27,
+    125
+  ],
+  "corners": [
+    "mos"
+  ],
+  "options": [
+    "gmin=1e-15"
+  ],
+  "analyses": [
+    "ac lin 1 1meg 1meg",
+    "tran 20p 5n",
+    "op"
+  ],
+  "measure": {
+    "ioff_branch_lv_n": "abs(op1.vd_off_lv_n#branch)",
+    "ioff_lv_n": "abs(@n.xoff_lv_n.nsg13_lv_nmos[ide])",
+    "ig_off_lv_n": "abs(op1.vg_off_lv_n#branch)",
+    "ig_on_lv_n": "abs(op1.vg_on_lv_n#branch)",
+    "cgg_off_lv_n": "-imag(ac1.vg_off_lv_n#branch)/(2*pi*1e6)",
+    "cgg_on_lv_n": "-imag(ac1.vg_on_lv_n#branch)/(2*pi*1e6)",
+    "iginv_lv_n": "@n.xoff_lv_n.nsg13_lv_nmos[lp_iginv]",
+    "igov_lv_n": "@n.xoff_lv_n.nsg13_lv_nmos[lp_igov]",
+    "igovd_lv_n": "@n.xoff_lv_n.nsg13_lv_nmos[lp_igovd]",
+    "ioff_branch_lv_p": "abs(op1.vd_off_lv_p#branch)",
+    "ioff_lv_p": "abs(@n.xoff_lv_p.nsg13_lv_pmos[ide])",
+    "ig_off_lv_p": "abs(op1.vg_off_lv_p#branch)",
+    "ig_on_lv_p": "abs(op1.vg_on_lv_p#branch)",
+    "cgg_off_lv_p": "-imag(ac1.vg_off_lv_p#branch)/(2*pi*1e6)",
+    "cgg_on_lv_p": "-imag(ac1.vg_on_lv_p#branch)/(2*pi*1e6)",
+    "iginv_lv_p": "@n.xoff_lv_p.nsg13_lv_pmos[lp_iginv]",
+    "igov_lv_p": "@n.xoff_lv_p.nsg13_lv_pmos[lp_igov]",
+    "igovd_lv_p": "@n.xoff_lv_p.nsg13_lv_pmos[lp_igovd]",
+    "ioff_branch_hv_n": "abs(op1.vd_off_hv_n#branch)",
+    "ioff_hv_n": "abs(@n.xoff_hv_n.nsg13_hv_nmos[ide])",
+    "ig_off_hv_n": "abs(op1.vg_off_hv_n#branch)",
+    "ig_on_hv_n": "abs(op1.vg_on_hv_n#branch)",
+    "cgg_off_hv_n": "-imag(ac1.vg_off_hv_n#branch)/(2*pi*1e6)",
+    "cgg_on_hv_n": "-imag(ac1.vg_on_hv_n#branch)/(2*pi*1e6)",
+    "iginv_hv_n": "@n.xoff_hv_n.nsg13_hv_nmos[lp_iginv]",
+    "igov_hv_n": "@n.xoff_hv_n.nsg13_hv_nmos[lp_igov]",
+    "igovd_hv_n": "@n.xoff_hv_n.nsg13_hv_nmos[lp_igovd]",
+    "ioff_branch_hv_p": "abs(op1.vd_off_hv_p#branch)",
+    "ioff_hv_p": "abs(@n.xoff_hv_p.nsg13_hv_pmos[ide])",
+    "ig_off_hv_p": "abs(op1.vg_off_hv_p#branch)",
+    "ig_on_hv_p": "abs(op1.vg_on_hv_p#branch)",
+    "cgg_off_hv_p": "-imag(ac1.vg_off_hv_p#branch)/(2*pi*1e6)",
+    "cgg_on_hv_p": "-imag(ac1.vg_on_hv_p#branch)/(2*pi*1e6)",
+    "iginv_hv_p": "@n.xoff_hv_p.nsg13_hv_pmos[lp_iginv]",
+    "igov_hv_p": "@n.xoff_hv_p.nsg13_hv_pmos[lp_igov]",
+    "igovd_hv_p": "@n.xoff_hv_p.nsg13_hv_pmos[lp_igovd]"
+  },
+  "checks": {
+    "ioff_lv_n": {
+      "min": 1e-18,
+      "max": 1e-07
+    },
+    "cgg_off_lv_n": {
+      "min": 1e-16,
+      "max": 1e-13
+    },
+    "cgg_on_lv_n": {
+      "min": 1e-15,
+      "max": 1e-13
+    },
+    "ig_off_lv_n": {
+      "min": 1e-14,
+      "max": 1e-09
+    },
+    "ig_on_lv_n": {
+      "min": 1e-13,
+      "max": 1e-08
+    },
+    "iginv_lv_n": {
+      "min": 1.0
+    },
+    "igov_lv_n": {
+      "min": 1.0
+    },
+    "igovd_lv_n": {
+      "min": 1.0
+    },
+    "ioff_lv_p": {
+      "min": 1e-18,
+      "max": 1e-07
+    },
+    "cgg_off_lv_p": {
+      "min": 1e-16,
+      "max": 1e-13
+    },
+    "cgg_on_lv_p": {
+      "min": 1e-15,
+      "max": 1e-13
+    },
+    "ig_off_lv_p": {
+      "min": 1e-14,
+      "max": 1e-09
+    },
+    "ig_on_lv_p": {
+      "min": 1e-13,
+      "max": 1e-08
+    },
+    "iginv_lv_p": {
+      "min": 1.0
+    },
+    "igov_lv_p": {
+      "min": 1.0
+    },
+    "igovd_lv_p": {
+      "min": 1.0
+    },
+    "ioff_hv_n": {
+      "min": 1e-18,
+      "max": 1e-07
+    },
+    "cgg_off_hv_n": {
+      "min": 1e-16,
+      "max": 1e-13
+    },
+    "cgg_on_hv_n": {
+      "min": 1e-15,
+      "max": 1e-13
+    },
+    "ig_off_hv_n": {
+      "max": 1e-16
+    },
+    "ig_on_hv_n": {
+      "max": 1e-16
+    },
+    "iginv_hv_n": {
+      "min": 0.0,
+      "max": 0.0
+    },
+    "igov_hv_n": {
+      "min": 0.0,
+      "max": 0.0
+    },
+    "igovd_hv_n": {
+      "min": 0.0,
+      "max": 0.0
+    },
+    "ioff_hv_p": {
+      "min": 1e-18,
+      "max": 1e-07
+    },
+    "cgg_off_hv_p": {
+      "min": 1e-16,
+      "max": 1e-13
+    },
+    "cgg_on_hv_p": {
+      "min": 1e-15,
+      "max": 1e-13
+    },
+    "ig_off_hv_p": {
+      "max": 1e-16
+    },
+    "ig_on_hv_p": {
+      "max": 1e-16
+    },
+    "iginv_hv_p": {
+      "min": 0.0,
+      "max": 0.0
+    },
+    "igov_hv_p": {
+      "min": 0.0,
+      "max": 0.0
+    },
+    "igovd_hv_p": {
+      "min": 0.0,
+      "max": 0.0
+    }
+  },
+  "process_sensitive": [
+    "ioff_lv_n",
+    "ig_on_lv_n",
+    "ioff_lv_p",
+    "ig_on_lv_p",
+    "ioff_hv_n",
+    "ioff_hv_p"
+  ],
+  "evidence": {
+    "notes": [
+      "HV GATE CURRENT IS NOT MODELED: the pinned PDK sets iginvlw = igovw = igovdw = 0 for sg13_hv_nmos/pmos (swigate = 1). ig_*_hv_* values are model zeros, checked only to confirm that state; they are not evidence of low HV gate leakage.",
+      "LV PSP103 gate-current model: swigate = 1 with nonzero iginv/igov/igovd (recorded per point).",
+      "Device-level characterization; not bitcell retention.",
+      "ioff_* is the PSP103 total drain current (ide). ioff_branch_* is the raw supply-branch current, which also carries the model's fixed numerical drain-source shunt (GMIN = 1e-15 S in PSP103_macrodefs.include, about 1 fA per volt of Vds) and is not checked."
+    ],
+    "unsupported": [
+      "HV NMOS/PMOS gate leakage: NOT VALIDATED. The pinned PDK sets the HV tunneling coefficients to zero, so no supported evidence source exists (issue #2 stays open for this item)."
+    ]
+  }
+}

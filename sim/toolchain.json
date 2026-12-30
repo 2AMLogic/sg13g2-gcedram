@@ -1,0 +1,6 @@
+{
+  "_comment": "Checked before anything is simulated. pdk_version is the install's .fetched-version marker (release v0.3.0). ngspice 47 is the tested major (OSDI enabled by default); raising or lowering the floor needs a run on that major. See sim/README.md.",
+  "pdk_version": "0.3.0",
+  "ngspice_min_major": 47,
+  "python_min": "3.10"
+}

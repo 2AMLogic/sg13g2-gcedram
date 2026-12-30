@@ -54,6 +54,7 @@ from collections import defaultdict
 from pathlib import Path
 
 from . import HARNESS_VERSION, UPSTREAM_PATTERN
+from . import soa as soa_mod
 from .corners import DEFAULT_SUPPLY_TOLERANCE, DEFAULT_TEMPERATURES_C
 from .evidence import BaseExtensions
 from .pdk import Pdk
@@ -799,6 +800,7 @@ def build_record(
             PointResult._ref("", evidence_dir, tb.experiment_dir) if evidence_dir else ""
         ),
         "points": point_records,
+        "unsupported": list(extensions.unsupported),
         "_evidence_lines": extensions.render_lines(),
     }
 
@@ -989,11 +991,27 @@ def render_markdown(record: dict) -> str:
             "characterization, not verification of a specification (see Summary)."
         )
     elif status == "pass":
-        lines.append("**PASS** — all spec checks satisfied.")
+        lines.append(
+            "**PASS (partial)** — all evaluated checks satisfied; the items under "
+            "Unsupported are not validated." if record.get("unsupported")
+            else "**PASS** — all spec checks satisfied.")
     else:
         lines.append("**FAIL**")
         for failure in failures:
             lines.append(f"- {describe_failure(failure)}")
+
+    if record.get("unsupported"):
+        lines += ["", "### Unsupported (not validated)"]
+        lines += [f"- **UNSUPPORTED** — {item}" for item in record["unsupported"]]
+
+    stressed = [p["soa"] for p in record.get("points", []) if p.get("soa")]
+    if stressed:
+        lines += ["", "## Terminal SOA"] + soa_mod.summary_lines(stressed)
+
+    identity = ((record.get("environment") or {}).get("toolchain") or {}).get("identity")
+    if identity:
+        lines += ["", "## Model and tool identity", "```json",
+                  json.dumps(identity, indent=2), "```"]
 
     if record.get("evidence_dir"):
         lines += ["", "## Raw evidence"]

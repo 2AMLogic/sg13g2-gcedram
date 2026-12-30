@@ -31,6 +31,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from collections.abc import Callable
 
+from . import soa as soa_mod
 from .corners import PvtPoint, check_unique_artifact_ids
 from .pdk import Pdk
 from .testbench import (
@@ -45,11 +46,14 @@ DEFAULT_TIMEOUT_S = 300
 
 # `print` output for a length-1 vector: "m_vout = 6.9043645202e-01"
 _MEAS_RE = re.compile(r"^\s*m_(\w+)\s*=\s*([-+]?[0-9.]+(?:[eE][-+]?[0-9]+)?)\s*$")
+_ACCEPT_RE = re.compile(r"^Accepted timepoints = (\d+)\s*$", re.MULTILINE)
 # Fatal/error diagnostics. Ordinary "Warning ..." lines are deliberately NOT
 # matched. `: no such command available` is what `-b` prints (still exiting 0)
 # when the control block has an unknown command, i.e. the analysis never ran.
 _ERROR_RE = re.compile(
-    r"^\s*(?:Error|ERROR|Fatal|fatal error|doAnalyses:|.*: no such command available)",
+    r"^\s*(?:Error|ERROR|Fatal|fatal error|doAnalyses:|Unknown model type|"
+    r".*couldn't be loaded|.*[Uu]nable to find definition|"
+    r".*: no such command available)",
     re.MULTILINE,
 )
 
@@ -94,32 +98,10 @@ def ngspice_version() -> str:
     return out.strip().splitlines()[0] if out.strip() else "unknown"
 
 
-def compose_deck(
-    tb: Testbench,
-    pdk: Pdk,
-    point: PvtPoint,
-    num_threads: int = 0,
-    extra_subckts: ExtraSubckts | None = None,
-) -> str:
-    """Build the complete, self-contained ngspice deck for one PVT point.
-
-    ``num_threads`` (0 = leave ngspice's default alone) emits ``set
-    num_threads=N`` at the top of the control block. It is a scheduling
-    knob, not a circuit one -- an OpenMP-built ngspice defaults to one
-    thread per processor, which on a busy host makes several concurrent
-    points fight over the same cores. Grid throughput comes from the
-    caller's ``jobs`` (see :func:`run_grid`), not from ngspice's internal
-    threads; ``num_threads=1`` is usually the faster setting on a
-    contended host.
-
-    ``extra_subckts`` -- see the module docstring's EXTENSION POINT.
-
-    Composition refuses competing definitions of the harness-owned PVT
-    parameters from either side: a ``params`` collision or a fragment
-    top-level ``.param`` assignment to a reserved name
-    raises here as well as at manifest load, so a hand-built Testbench
-    cannot bypass the validation.
-    """
+def _circuit_lines(
+    tb: Testbench, pdk: Pdk, point: PvtPoint, extra_subckts: ExtraSubckts | None,
+) -> list[str]:
+    """The circuit and the head of its control block, up to model loading."""
     for key in reserved_param_collisions(tb.params):
         raise ValueError(f"{tb.name}: {_reserved_param_message(key)}")
     # The fragment include follows the harness's own .param lines, so a
@@ -143,8 +125,8 @@ def compose_deck(
     lines += ["", f"* ---- {pdk.name} models -----------------------------------------------"]
     if pdk.design_include is not None:
         lines.append(f'.include "{absolute_path(pdk.design_include)}"')
-    for section in point.corner.sections:
-        lines.append(f'.lib "{absolute_path(pdk.model_lib)}" {section}')
+    for model_lib, section in zip(pdk.model_libs, point.corner.sections, strict=True):
+        lines.append(f'.lib "{absolute_path(model_lib)}" {section}')
 
     if extra_subckts is not None:
         lines += ["", *extra_subckts(pdk)]
@@ -166,15 +148,99 @@ def compose_deck(
         "set numdgt=10",
         "set noaskquit",
     ]
+    return lines
+
+
+def compose_deck(
+    tb: Testbench,
+    pdk: Pdk,
+    point: PvtPoint,
+    devices: list[soa_mod.Device],
+    num_threads: int = 0,
+    extra_subckts: ExtraSubckts | None = None,
+) -> str:
+    """Build the complete, self-contained ngspice deck for one PVT point.
+
+    ``devices`` are the MOS devices to stress-check, as returned by
+    :func:`discover_devices` for this same point.
+
+    ``num_threads`` (0 = leave ngspice's default alone) emits ``set
+    num_threads=N`` at the top of the control block. It is a scheduling
+    knob, not a circuit one -- an OpenMP-built ngspice defaults to one
+    thread per processor, which on a busy host makes several concurrent
+    points fight over the same cores. Grid throughput comes from the
+    caller's ``jobs`` (see :func:`run_grid`), not from ngspice's internal
+    threads; ``num_threads=1`` is usually the faster setting on a
+    contended host.
+
+    ``extra_subckts`` -- see the module docstring's EXTENSION POINT.
+
+    Composition refuses competing definitions of the harness-owned PVT
+    parameters from either side: a ``params`` collision or a fragment
+    top-level ``.param`` assignment to a reserved name
+    raises here as well as at manifest load, so a hand-built Testbench
+    cannot bypass the validation.
+    """
+    lines = _circuit_lines(tb, pdk, point, extra_subckts)
     if num_threads:
         lines.append(f"set num_threads={num_threads}")
-    lines += [f"  {analysis}" for analysis in tb.analyses]
+    lines += [f"  pre_osdi {absolute_path(lib)}" for lib in pdk.osdi_libs]
+    # Terminal SOA: every MOS terminal node is dumped right after each
+    # waveform analysis, so every solved point / timestep is checked.
+    nodes = soa_mod.probe_nodes(devices)
+    if devices:
+        soa_mod.check_analyses(tb.analyses)
+        lines += ["  set wr_singlescale", "  set wr_vecnames"]
+    for index, analysis in enumerate(tb.analyses):
+        # The accepted-timepoint counter is cumulative: bracket each transient.
+        counted = bool(nodes) and analysis.split()[0].lower() == "tran"
+        if counted:
+            lines.append("  rusage accept")
+        lines.append(f"  {analysis}")
+        if counted:
+            lines.append("  rusage accept")
+        if nodes and soa_mod.is_waveform(analysis):
+            vectors = " ".join(f"v({n})" for n in nodes)
+            lines.append(f"  wrdata {soa_mod.data_name(point.corner_id, index)} {vectors}")
     for name, expr in tb.measure.items():
         lines.append(f"  let m_{name} = {expr}")
     for name in tb.measure:
         lines.append(f"  print m_{name}")
     lines += [".endc", ".end", ""]
     return "\n".join(lines)
+
+
+def discover_devices(
+    tb: Testbench,
+    pdk: Pdk,
+    point: PvtPoint,
+    workdir: Path,
+    timeout_s: int = DEFAULT_TIMEOUT_S,
+    extra_subckts: ExtraSubckts | None = None,
+) -> list[soa_mod.Device]:
+    """The MOS devices ngspice instantiates for this point (no analysis run).
+
+    Raises :class:`soa.SoaError` when coverage cannot be established.
+    """
+    lines = _circuit_lines(tb, pdk, point, extra_subckts)
+    lines += [f"  pre_osdi {absolute_path(lib)}" for lib in pdk.osdi_libs]
+    lines += ["  listing expand", "  quit 0", ".endc", ".end", ""]
+    deck = absolute_path(workdir) / f"{point.corner_id}.listing.spice"
+    deck.write_text("\n".join(lines))
+    try:
+        proc = subprocess.run(
+            [NGSPICE, "-b", str(deck)], capture_output=True, text=True,
+            timeout=timeout_s, cwd=workdir, check=False,
+        )
+    except FileNotFoundError as exc:
+        raise NgspiceMissing(str(exc)) from exc
+    except subprocess.TimeoutExpired as exc:
+        raise soa_mod.SoaError(f"device listing timed out after {timeout_s}s") from exc
+    output = proc.stdout + "\n" + proc.stderr
+    error = next((ln.strip() for ln in output.splitlines() if _ERROR_RE.match(ln)), "")
+    if error or proc.returncode not in ACCEPTED_EXIT_CODES:
+        raise soa_mod.SoaError(f"device listing failed (ngspice exit {proc.returncode}): {error}")
+    return soa_mod.instantiated_devices(proc.stdout)
 
 
 @dataclass
@@ -187,6 +253,7 @@ class PointResult:
     deck: str = ""
     log: str = ""
     message: str = ""
+    soa: dict | None = None
     #: Absolute locations of the files named by ``deck`` / ``log`` (which stay
     #: bare basenames for backward compatibility). Not serialised as-is;
     #: :meth:`as_dict` turns them into ``base``-relative references.
@@ -222,6 +289,8 @@ class PointResult:
             record["missing_measurements"] = self.missing
         if self.message:
             record["message"] = self.message
+        if self.soa is not None:
+            record["soa"] = self.soa
         return record
 
 
@@ -275,8 +344,18 @@ def run_point(
     log_dir.mkdir(parents=True, exist_ok=True)
     deck_path = workdir / f"{point.corner_id}.spice"
     log_path = log_dir / f"{point.corner_id}.log"
+    # Coverage that cannot be established fails the point; the simulation
+    # still runs so its own diagnostics land in the log.
+    devices, coverage = [], ""
+    try:
+        devices = discover_devices(
+            tb, pdk, point, workdir, timeout_s=timeout_s, extra_subckts=extra_subckts)
+        if devices:
+            soa_mod.check_analyses(tb.analyses)
+    except soa_mod.SoaError as exc:
+        devices, coverage = [], f"SOA coverage not established: {exc}"
     deck_text = compose_deck(
-        tb, pdk, point, num_threads=num_threads, extra_subckts=extra_subckts
+        tb, pdk, point, devices, num_threads=num_threads, extra_subckts=extra_subckts
     )
     deck_path.write_text(deck_text)
     kept_deck = deck_path
@@ -287,6 +366,14 @@ def run_point(
         "deck": kept_deck.name, "log": log_path.name,
         "deck_path": kept_deck, "log_path": log_path,
     }
+
+    dumps = [
+        (workdir / soa_mod.data_name(point.corner_id, i), analysis)
+        for i, analysis in enumerate(tb.analyses)
+        if devices and soa_mod.is_waveform(analysis)
+    ]
+    for path, _ in dumps:
+        path.unlink(missing_ok=True)  # never judge a stale dump
 
     started = time.monotonic()
     try:
@@ -334,7 +421,17 @@ def run_point(
     # is never a result. Kept in `measurements` (and the raw log) for debugging.
     nonfinite = [n for n, v in measurements.items() if not math.isfinite(v)]
 
-    if missing or bad_exit or first_error or nonfinite:
+    stress = None
+    if devices:
+        counts = [int(n) for n in _ACCEPT_RE.findall(output)]
+        solved = [after - before for before, after in zip(counts[::2], counts[1::2])]
+        stress = soa_mod.evaluate_dumps(devices, dumps, solved)
+        for path, _ in dumps:
+            if log_dir != workdir and path.is_file():
+                shutil.copyfile(path, log_dir / path.name)
+
+    if missing or bad_exit or first_error or nonfinite or coverage or (
+            stress and not stress["ok"]):
         # Raw log and any parsed measurements stay available for debugging,
         # but the point is never "ok": complete measurements do not excuse a
         # failed process or a fatal diagnostic.
@@ -346,17 +443,23 @@ def run_point(
             message = f"ngspice exit {returncode}"
             if missing:
                 message += ", measurements missing: " + ", ".join(missing)
-        else:
+        elif missing:
             message = f"ngspice exit {returncode}, no measurements parsed"
+        else:
+            message = ""
         if nonfinite and not (first_error or bad_exit):
             message = "nonfinite measurement(s): " + ", ".join(
                 f"{n}={measurements[n]!r}" for n in nonfinite
             )
         elif nonfinite:
             message += "; nonfinite measurement(s): " + ", ".join(nonfinite)
+        if stress and not stress["ok"]:
+            message = "; ".join(filter(None, [message, soa_mod.describe(stress)]))
+        message = "; ".join(filter(None, [message, coverage]))
         return PointResult(
             point=point,
             status="failed",
+            soa=stress,
             measurements=measurements,
             missing=missing,
             seconds=elapsed,
@@ -367,6 +470,7 @@ def run_point(
     return PointResult(
         point=point,
         status="ok",
+        soa=stress,
         measurements=measurements,
         seconds=elapsed,
         **refs,
