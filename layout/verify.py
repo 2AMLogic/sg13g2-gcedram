@@ -165,7 +165,7 @@ def extract_klt(gds: str, top: str, cell, bits, rec: Path, scratch: Path):
     par = report["parasitics"]
     if par["lateral_coupling"] != "computed":
         fail(f"lateral coupling not computed on {top}: {par['lateral_coupling']}")
-    nets = {n["name"]: n for n in par["nets"]}
+    nets = {n["net"]: n for n in par["nets"]}
     out = {}
     for i, j in bits:
         n = nets[f"SN{i}_{j}"]
