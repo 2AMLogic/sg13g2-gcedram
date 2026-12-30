@@ -1,0 +1,425 @@
+timestamp 2083213696
+version 8.3
+tech ihp-sg13g2
+style ngspice()
+scale 1000 1 0.5
+resistclasses 3000000 67000 110 88 88 88 88 18 11 7000 260000 1360000
+parameters sg13_lv_nmos l=l w=w a1=as p1=ps a2=ad p2=pd
+port "WWL0" 1 10 51 10 51 p
+port "RWL0" 2 103 255 103 255 p
+port "RWL1" 4 103 357 103 357 p
+port "WWL1" 3 10 561 10 561 p
+port "WWL2" 5 10 663 10 663 p
+port "RWL2" 6 103 867 103 867 p
+port "RWL3" 8 103 969 103 969 p
+port "WWL3" 7 10 1173 10 1173 p
+node "WWL0" 0 287.19 10 51 p 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+node "SN0_3" 0 72.3414 618 64 ndif 0 0 0 0 7560 372 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+node "SN0_2" 0 55.1988 412 64 ndif 0 0 0 0 7560 372 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+node "SN0_1" 0 55.3078 206 64 ndif 0 0 0 0 7560 372 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+node "SN0_0" 0 84.7336 0 64 ndif 0 0 0 0 7560 372 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+node "a_720_206#" 0 0.0704097 720 206 ndif 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+node "a_514_206#" 0 0.119268 514 206 ndif 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+node "a_308_206#" 0 0.239699 308 206 ndif 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+node "a_102_206#" 0 0.637965 102 206 ndif 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+node "RWL0" 0 171.238 103 255 p 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+node "RWL1" 0 171.238 103 357 p 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+node "a_720_370#" 0 0.0704097 720 370 ndif 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+node "a_514_370#" 0 0.119268 514 370 ndif 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+node "a_308_370#" 0 0.239699 308 370 ndif 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+node "a_102_370#" 0 0.637965 102 370 ndif 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+node "SN1_3" 0 70.2992 618 480 ndif 0 0 0 0 7560 372 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+node "SN1_2" 0 53.1566 412 480 ndif 0 0 0 0 7560 372 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+node "SN1_1" 0 53.2656 206 480 ndif 0 0 0 0 7560 372 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+node "SN1_0" 0 82.6914 0 480 ndif 0 0 0 0 7560 372 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+node "WWL1" 0 195.65 10 561 p 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+node "WWL2" 0 195.65 10 663 p 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+node "SN2_3" 0 70.2992 618 676 ndif 0 0 0 0 7560 372 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+node "SN2_2" 0 53.1566 412 676 ndif 0 0 0 0 7560 372 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+node "SN2_1" 0 53.2656 206 676 ndif 0 0 0 0 7560 372 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+node "SN2_0" 0 82.6914 0 676 ndif 0 0 0 0 7560 372 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+node "a_720_818#" 0 0.0704097 720 818 ndif 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+node "a_514_818#" 0 0.119268 514 818 ndif 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+node "a_308_818#" 0 0.239699 308 818 ndif 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+node "a_102_818#" 0 0.637965 102 818 ndif 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+node "RWL2" 0 171.238 103 867 p 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+node "RBL3" 4 260.372 720 268 ndif 0 0 0 0 7200 480 12160 624 52960 2728 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+node "RBL2" 4 52.804 514 268 ndif 0 0 0 0 7200 480 12160 624 52960 2728 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+node "RBL1" 4 53.4202 308 268 ndif 0 0 0 0 7200 480 12160 624 52960 2728 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+node "RBL0" 4 90.6219 102 268 ndif 0 0 0 0 7200 480 12160 624 52960 2728 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+node "RWL3" 0 171.238 103 969 p 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+node "a_720_982#" 0 0.0704097 720 982 ndif 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+node "a_514_982#" 0 0.119268 514 982 ndif 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+node "a_308_982#" 0 0.239699 308 982 ndif 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+node "a_102_982#" 0 0.637965 102 982 ndif 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+node "SN3_3" 0 72.3414 618 1092 ndif 0 0 0 0 7560 372 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+node "SN3_2" 0 55.1988 412 1092 ndif 0 0 0 0 7560 372 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+node "VSS" 17 906.392 102 112 ndif 0 0 0 0 69120 4224 182240 9192 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+node "SN3_1" 0 55.3078 206 1092 ndif 0 0 0 0 7560 372 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+node "SN3_0" 0 84.7336 0 1092 ndif 0 0 0 0 7560 372 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+node "WWL3" 0 287.19 10 1173 p 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+node "WBL3" 5 166.423 618 -30 ndif 0 0 0 0 10800 720 18000 960 52960 2728 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+node "WBL2" 5 111.964 412 -30 ndif 0 0 0 0 10800 720 18000 960 52960 2728 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+node "WBL1" 5 112.93 206 -30 ndif 0 0 0 0 10800 720 18000 960 52960 2728 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+node "WBL0" 5 401.666 0 -30 ndif 0 0 0 0 10800 720 18000 960 52960 2728 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+substrate "SUB" 2 0 -160 0 ppd 0 0 0 0 73440 2568 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+cap "SN1_0" "RBL0" 3.65947
+cap "SN2_3" "VSS" 88.3318
+cap "RBL0" "WWL3" 1.05953
+cap "a_514_818#" "WBL3" 0.0510091
+cap "RWL3" "SN3_0" 22.422
+cap "WBL1" "RBL0" 464.135
+cap "RWL1" "SN1_1" 22.422
+cap "WWL1" "RBL0" 1.05223
+cap "RBL0" "a_102_818#" 2.65729
+cap "WBL1" "WWL0" 4.31303
+cap "RWL3" "WWL3" 3.50313
+cap "SN1_3" "RWL0" 0.777158
+cap "WBL1" "RWL3" 1.22726
+cap "a_102_206#" "WBL0" 0.0510318
+cap "SN1_3" "RBL2" 0.4161
+cap "VSS" "WBL0" 127.76
+cap "WWL2" "RWL2" 3.50313
+cap "WWL2" "WBL2" 4.31303
+cap "a_720_370#" "WBL3" 0.0510318
+cap "a_514_818#" "VSS" 2.34263
+cap "a_102_982#" "VSS" 2.13206
+cap "SN0_0" "RWL1" 0.777158
+cap "SN2_1" "SN3_1" 4.47928
+cap "VSS" "WBL3" 151.563
+cap "WWL2" "SN2_2" 7.06739
+cap "SN2_3" "RWL3" 0.777158
+cap "SN1_3" "SN1_2" 16.1114
+cap "a_308_206#" "WBL1" 0.0510318
+cap "a_514_982#" "WBL2" 0.0510318
+cap "SN0_1" "RWL0" 22.422
+cap "SN2_0" "WWL2" 7.06739
+cap "a_308_370#" "WBL2" 0.0510091
+cap "SN3_3" "WWL3" 7.06739
+cap "RBL3" "WWL3" 1.18108
+cap "RBL0" "WBL0" 480.796
+cap "SN0_3" "WBL3" 26.8211
+cap "SN0_1" "RBL1" 3.65506
+cap "SN1_1" "WBL2" 0.222105
+cap "WWL1" "RBL3" 1.17377
+cap "a_720_370#" "VSS" 2.51272
+cap "RBL0" "a_102_982#" 2.65098
+cap "WBL0" "WWL0" 3.86014
+cap "a_102_206#" "VSS" 2.13206
+cap "a_720_206#" "RBL3" 2.65098
+cap "SN2_1" "RWL2" 22.422
+cap "SN2_1" "WBL2" 0.222105
+cap "RWL3" "WBL0" 1.1554
+cap "SN2_3" "SN3_3" 4.47928
+cap "SN0_1" "SN0_2" 16.1114
+cap "SN1_0" "WWL2" 0.225627
+cap "RBL2" "RWL0" 3.68712
+cap "SN2_3" "RBL3" 3.65947
+cap "WBL3" "WWL0" 4.42538
+cap "RBL1" "RWL0" 3.68712
+cap "a_514_206#" "RBL2" 2.65098
+cap "RWL1" "SN1_3" 22.422
+cap "SN2_1" "SN2_2" 16.1114
+cap "RBL2" "RBL1" 39.8356
+cap "SN0_3" "VSS" 86.6887
+cap "RWL3" "WBL3" 1.22726
+cap "a_102_370#" "WBL1" 0.0510091
+cap "WBL1" "WWL2" 4.31303
+cap "WWL1" "WWL2" 53.4002
+cap "SN2_1" "SN2_0" 16.1114
+cap "SN1_2" "RWL0" 0.777158
+cap "a_102_206#" "RBL0" 2.65098
+cap "RBL0" "VSS" 176.958
+cap "SN1_2" "RBL2" 3.65947
+cap "SN0_2" "RWL0" 22.422
+cap "SN1_2" "RBL1" 0.4161
+cap "SN1_0" "SN1_1" 16.1114
+cap "SN0_2" "RBL2" 3.65506
+cap "SN0_1" "RWL1" 0.777158
+cap "SN0_2" "RBL1" 0.4161
+cap "WWL2" "SN2_3" 7.06739
+cap "a_308_370#" "WBL1" 0.0510318
+cap "VSS" "WWL0" 21.454
+cap "WWL1" "SN1_1" 7.06739
+cap "RWL3" "VSS" 20.8594
+cap "WBL1" "SN1_1" 26.8211
+cap "RBL1" "a_308_982#" 2.65098
+cap "SN3_3" "WBL3" 26.8211
+cap "RBL3" "WBL3" 480.796
+cap "SN0_2" "SN1_2" 4.47928
+cap "SN0_3" "WWL0" 7.06739
+cap "WWL1" "SN2_1" 0.225627
+cap "WBL1" "SN2_1" 26.8211
+cap "RWL1" "RWL0" 53.4002
+cap "a_102_370#" "WBL0" 0.0510318
+cap "SN0_0" "SN1_0" 4.47928
+cap "a_720_370#" "RBL3" 2.65729
+cap "WWL2" "WBL0" 3.86014
+cap "RWL1" "RBL2" 3.6906
+cap "a_308_206#" "VSS" 2.21029
+cap "RBL0" "WWL0" 1.05953
+cap "RWL1" "RBL1" 3.6906
+cap "RBL0" "RWL3" 3.68712
+cap "SN3_3" "VSS" 86.6887
+cap "a_308_818#" "RBL1" 2.65729
+cap "RBL3" "VSS" 249.635
+cap "SN0_0" "WBL1" 0.222105
+cap "WWL2" "WBL3" 4.42538
+cap "SN0_1" "WBL2" 0.222105
+cap "RWL1" "SN1_2" 22.422
+cap "RBL1" "SN3_1" 3.65506
+cap "RWL1" "SN0_2" 0.777158
+cap "SN0_3" "RBL3" 3.65506
+cap "RBL2" "SN3_2" 3.65506
+cap "RBL1" "SN3_2" 0.4161
+cap "a_514_982#" "WBL3" 0.0510091
+cap "a_102_370#" "VSS" 2.13206
+cap "RWL0" "WBL2" 1.22726
+cap "WWL2" "VSS" 31.595
+cap "RBL2" "RWL2" 3.6906
+cap "RBL2" "WBL2" 480.796
+cap "a_514_206#" "WBL2" 0.0510318
+cap "RBL1" "RWL2" 3.6906
+cap "RBL1" "WBL2" 464.135
+cap "RBL3" "WWL0" 1.18108
+cap "SN1_3" "WWL1" 7.06739
+cap "RBL3" "RWL3" 3.79026
+cap "RWL3" "SN3_3" 22.422
+cap "SN0_0" "WBL0" 26.8211
+cap "SN2_2" "RBL2" 3.65947
+cap "SN2_2" "RBL1" 0.4161
+cap "a_308_370#" "VSS" 2.21029
+cap "a_514_982#" "VSS" 2.34263
+cap "SN1_2" "WBL2" 26.8211
+cap "SN1_3" "SN2_3" 1.41651
+cap "SN0_2" "WBL2" 26.8211
+cap "SN1_1" "VSS" 85.444
+cap "a_102_370#" "RBL0" 2.65729
+cap "WWL2" "RBL0" 1.05223
+cap "SN1_2" "SN2_2" 1.41651
+cap "SN0_1" "WBL1" 26.8211
+cap "a_308_982#" "WBL2" 0.0510091
+cap "SN2_1" "VSS" 85.444
+cap "RBL3" "SN3_3" 3.65506
+cap "SN1_0" "RWL0" 0.777158
+cap "SN1_1" "RBL0" 0.4161
+cap "SN3_2" "SN3_1" 16.1114
+cap "SN0_0" "VSS" 52.0364
+cap "WBL1" "RWL0" 1.22726
+cap "RWL1" "WBL2" 1.22726
+cap "RBL2" "WWL3" 1.05953
+cap "RBL1" "WWL3" 1.05953
+cap "WWL1" "RBL2" 1.05223
+cap "WBL1" "RBL1" 480.796
+cap "WWL1" "RBL1" 1.05223
+cap "a_308_818#" "WBL2" 0.0510091
+cap "SN1_3" "WBL3" 26.8211
+cap "SN2_1" "RBL0" 0.4161
+cap "a_514_370#" "RBL2" 2.65729
+cap "RWL2" "SN3_1" 0.777158
+cap "WWL2" "RBL3" 1.17377
+cap "SN3_1" "WBL2" 0.222105
+cap "WWL1" "SN1_2" 7.06739
+cap "SN2_3" "RBL2" 0.4161
+cap "SN2_1" "RWL3" 0.777158
+cap "SN3_2" "RWL2" 0.777158
+cap "SN0_0" "RBL0" 3.65506
+cap "SN3_2" "WBL2" 26.8211
+cap "a_720_982#" "WBL3" 0.0510318
+cap "SN0_0" "WWL0" 7.06739
+cap "SN1_3" "VSS" 88.3318
+cap "WBL1" "a_308_982#" 0.0510318
+cap "SN2_2" "SN3_2" 4.47928
+cap "RWL2" "WBL2" 1.22726
+cap "WBL0" "RWL0" 1.1554
+cap "RWL1" "SN1_0" 22.422
+cap "SN0_3" "SN1_3" 4.47928
+cap "SN2_2" "RWL2" 22.422
+cap "RBL2" "a_514_818#" 2.65729
+cap "SN2_2" "WBL2" 26.8211
+cap "RWL1" "WBL1" 1.22726
+cap "RWL1" "WWL1" 3.50313
+cap "SN3_1" "SN3_0" 16.1114
+cap "WBL3" "RWL0" 1.22726
+cap "SN2_0" "RWL2" 22.422
+cap "RBL2" "WBL3" 464.135
+cap "SN0_1" "VSS" 84.9719
+cap "a_514_206#" "WBL3" 0.0510091
+cap "WBL1" "a_308_818#" 0.0510318
+cap "a_720_982#" "VSS" 2.51272
+cap "SN3_1" "WWL3" 7.06739
+cap "SN1_1" "WWL2" 0.225627
+cap "WBL1" "SN3_1" 26.8211
+cap "SN1_2" "WBL3" 0.222105
+cap "SN3_2" "WWL3" 7.06739
+cap "RWL2" "SN3_0" 0.777158
+cap "SN0_2" "WBL3" 0.222105
+cap "VSS" "RWL0" 20.8594
+cap "SN2_1" "WWL2" 7.06739
+cap "RBL2" "VSS" 179.05
+cap "SN0_1" "RBL0" 0.4161
+cap "a_514_206#" "VSS" 2.34263
+cap "RBL1" "VSS" 177.498
+cap "WWL3" "WBL2" 4.31303
+cap "SN0_1" "WWL0" 7.06739
+cap "SN0_3" "RWL0" 22.422
+cap "WBL1" "RWL2" 1.22726
+cap "WWL1" "WBL2" 4.31303
+cap "WBL1" "WBL2" 62.924
+cap "RWL1" "WBL0" 1.1554
+cap "SN0_3" "RBL2" 0.4161
+cap "SN2_0" "SN3_0" 4.47928
+cap "SN1_0" "SN2_0" 1.41651
+cap "SN1_2" "VSS" 86.0464
+cap "a_514_370#" "WBL2" 0.0510318
+cap "WWL1" "SN2_2" 0.225627
+cap "SN2_1" "SN1_1" 1.41651
+cap "SN1_3" "RBL3" 3.65947
+cap "SN0_2" "VSS" 85.3558
+cap "RBL0" "RWL0" 3.68712
+cap "RWL1" "WBL3" 1.22726
+cap "SN2_3" "RWL2" 22.422
+cap "WWL1" "SN2_0" 0.225627
+cap "RBL0" "RBL1" 39.8356
+cap "WBL1" "SN2_0" 0.222105
+cap "WWL0" "RWL0" 3.50313
+cap "a_308_982#" "VSS" 2.21029
+cap "RBL2" "WWL0" 1.05953
+cap "SN0_3" "SN0_2" 16.1114
+cap "RBL1" "WWL0" 1.05953
+cap "SN2_3" "SN2_2" 16.1114
+cap "RBL2" "RWL3" 3.68712
+cap "RBL1" "RWL3" 3.68712
+cap "a_720_818#" "WBL3" 0.0510318
+cap "RBL3" "a_720_982#" 2.65098
+cap "WWL3" "SN3_0" 7.06739
+cap "SN1_3" "WWL2" 0.225627
+cap "SN3_2" "WBL3" 0.222105
+cap "WBL1" "SN3_0" 0.222105
+cap "RWL1" "VSS" 20.8594
+cap "RWL2" "WBL0" 1.1554
+cap "SN1_0" "WBL1" 0.222105
+cap "SN1_0" "WWL1" 7.06739
+cap "SN0_2" "WWL0" 7.06739
+cap "a_308_818#" "VSS" 2.21029
+cap "a_514_818#" "WBL2" 0.0510318
+cap "WBL1" "WWL3" 4.31303
+cap "a_308_206#" "RBL1" 2.65098
+cap "SN0_3" "RWL1" 0.777158
+cap "WWL1" "WBL1" 4.31303
+cap "RWL2" "WBL3" 1.22726
+cap "VSS" "SN3_1" 84.9719
+cap "WBL1" "a_102_818#" 0.0510091
+cap "WBL3" "WBL2" 62.924
+cap "RBL3" "RWL0" 3.79026
+cap "RBL2" "SN3_3" 0.4161
+cap "RBL2" "RBL3" 39.8356
+cap "SN2_0" "WBL0" 26.8211
+cap "a_720_818#" "VSS" 2.51272
+cap "RWL1" "RBL0" 3.6906
+cap "SN2_2" "WBL3" 0.222105
+cap "SN3_2" "VSS" 85.3558
+cap "WWL1" "SN2_3" 0.225627
+cap "RWL2" "VSS" 20.8594
+cap "VSS" "WBL2" 138.287
+cap "RBL0" "SN3_1" 0.4161
+cap "SN3_0" "WBL0" 26.8211
+cap "SN0_1" "SN1_1" 4.47928
+cap "SN1_0" "WBL0" 26.8211
+cap "WWL2" "RBL2" 1.05223
+cap "WWL2" "RBL1" 1.05223
+cap "WWL3" "WBL0" 3.86014
+cap "SN2_2" "VSS" 86.0464
+cap "RWL3" "SN3_1" 22.422
+cap "WWL1" "WBL0" 3.86014
+cap "WBL1" "WBL0" 62.924
+cap "a_102_818#" "WBL0" 0.0510318
+cap "SN2_0" "VSS" 52.4105
+cap "WBL1" "a_102_982#" 0.0510091
+cap "SN3_2" "RWL3" 22.422
+cap "SN1_2" "WWL2" 0.225627
+cap "RBL2" "a_514_982#" 2.65098
+cap "WBL3" "WWL3" 4.42538
+cap "RBL0" "RWL2" 3.6906
+cap "SN1_1" "RWL0" 0.777158
+cap "WWL1" "WBL3" 4.42538
+cap "a_308_370#" "RBL1" 2.65729
+cap "RWL1" "RBL3" 3.79374
+cap "SN1_1" "RBL1" 3.65947
+cap "SN0_0" "SN0_1" 16.1114
+cap "WWL0" "WBL2" 4.31303
+cap "RWL2" "RWL3" 53.4002
+cap "a_514_370#" "WBL3" 0.0510091
+cap "a_720_206#" "WBL3" 0.0510318
+cap "RWL3" "WBL2" 1.22726
+cap "VSS" "SN3_0" 52.0364
+cap "SN1_0" "VSS" 52.4105
+cap "SN2_0" "RBL0" 3.65947
+cap "SN2_3" "WBL3" 26.8211
+cap "SN2_1" "RBL1" 3.65947
+cap "SN1_2" "SN1_1" 16.1114
+cap "SN2_2" "RWL3" 0.777158
+cap "a_720_818#" "RBL3" 2.65729
+cap "SN3_2" "SN3_3" 16.1114
+cap "VSS" "WWL3" 21.454
+cap "a_102_206#" "WBL1" 0.0510091
+cap "WBL1" "VSS" 137.404
+cap "WWL1" "VSS" 31.595
+cap "a_102_818#" "VSS" 2.13206
+cap "SN2_0" "RWL3" 0.777158
+cap "SN0_0" "RWL0" 22.422
+cap "a_308_206#" "WBL2" 0.0510091
+cap "a_102_982#" "WBL0" 0.0510318
+cap "a_514_370#" "VSS" 2.34263
+cap "a_720_206#" "VSS" 2.51272
+cap "RWL2" "SN3_3" 0.777158
+cap "RBL0" "SN3_0" 3.65506
+cap "RWL2" "RBL3" 3.79374
+device msubckt sg13_lv_nmos 618 38 619 39 l=26 w=60 "SUB" "WWL0" 52 0 "WBL3" 60 4080,256 "SN0_3" 60 4080,256
+device msubckt sg13_lv_nmos 412 38 413 39 l=26 w=60 "SUB" "WWL0" 52 0 "WBL2" 60 4080,256 "SN0_2" 60 4080,256
+device msubckt sg13_lv_nmos 206 38 207 39 l=26 w=60 "SUB" "WWL0" 52 0 "WBL1" 60 4080,256 "SN0_1" 60 4080,256
+device msubckt sg13_lv_nmos 0 38 1 39 l=26 w=60 "SUB" "WWL0" 52 0 "WBL0" 60 4080,256 "SN0_0" 60 4080,256
+device msubckt sg13_lv_nmos 720 180 721 181 l=26 w=60 "SUB" "SN0_3" 52 0 "VSS" 60 4080,256 "a_720_206#" 60 1080,96
+device msubckt sg13_lv_nmos 514 180 515 181 l=26 w=60 "SUB" "SN0_2" 52 0 "VSS" 60 4080,256 "a_514_206#" 60 1080,96
+device msubckt sg13_lv_nmos 308 180 309 181 l=26 w=60 "SUB" "SN0_1" 52 0 "VSS" 60 4080,256 "a_308_206#" 60 1080,96
+device msubckt sg13_lv_nmos 102 180 103 181 l=26 w=60 "SUB" "SN0_0" 52 0 "VSS" 60 4080,256 "a_102_206#" 60 1080,96
+device msubckt sg13_lv_nmos 720 242 721 243 l=26 w=60 "SUB" "RWL0" 52 0 "a_720_206#" 60 1080,96 "RBL3" 60 2280,136
+device msubckt sg13_lv_nmos 514 242 515 243 l=26 w=60 "SUB" "RWL0" 52 0 "a_514_206#" 60 1080,96 "RBL2" 60 2280,136
+device msubckt sg13_lv_nmos 308 242 309 243 l=26 w=60 "SUB" "RWL0" 52 0 "a_308_206#" 60 1080,96 "RBL1" 60 2280,136
+device msubckt sg13_lv_nmos 102 242 103 243 l=26 w=60 "SUB" "RWL0" 52 0 "a_102_206#" 60 1080,96 "RBL0" 60 2280,136
+device msubckt sg13_lv_nmos 720 344 721 345 l=26 w=60 "SUB" "RWL1" 52 0 "RBL3" 60 2280,136 "a_720_370#" 60 1080,96
+device msubckt sg13_lv_nmos 514 344 515 345 l=26 w=60 "SUB" "RWL1" 52 0 "RBL2" 60 2280,136 "a_514_370#" 60 1080,96
+device msubckt sg13_lv_nmos 308 344 309 345 l=26 w=60 "SUB" "RWL1" 52 0 "RBL1" 60 2280,136 "a_308_370#" 60 1080,96
+device msubckt sg13_lv_nmos 102 344 103 345 l=26 w=60 "SUB" "RWL1" 52 0 "RBL0" 60 2280,136 "a_102_370#" 60 1080,96
+device msubckt sg13_lv_nmos 720 406 721 407 l=26 w=60 "SUB" "SN1_3" 52 0 "a_720_370#" 60 1080,96 "VSS" 60 4080,256
+device msubckt sg13_lv_nmos 514 406 515 407 l=26 w=60 "SUB" "SN1_2" 52 0 "a_514_370#" 60 1080,96 "VSS" 60 4080,256
+device msubckt sg13_lv_nmos 308 406 309 407 l=26 w=60 "SUB" "SN1_1" 52 0 "a_308_370#" 60 1080,96 "VSS" 60 4080,256
+device msubckt sg13_lv_nmos 102 406 103 407 l=26 w=60 "SUB" "SN1_0" 52 0 "a_102_370#" 60 1080,96 "VSS" 60 4080,256
+device msubckt sg13_lv_nmos 618 548 619 549 l=26 w=60 "SUB" "WWL1" 52 0 "SN1_3" 60 4080,256 "WBL3" 60 2280,136
+device msubckt sg13_lv_nmos 412 548 413 549 l=26 w=60 "SUB" "WWL1" 52 0 "SN1_2" 60 4080,256 "WBL2" 60 2280,136
+device msubckt sg13_lv_nmos 206 548 207 549 l=26 w=60 "SUB" "WWL1" 52 0 "SN1_1" 60 4080,256 "WBL1" 60 2280,136
+device msubckt sg13_lv_nmos 0 548 1 549 l=26 w=60 "SUB" "WWL1" 52 0 "SN1_0" 60 4080,256 "WBL0" 60 2280,136
+device msubckt sg13_lv_nmos 618 650 619 651 l=26 w=60 "SUB" "WWL2" 52 0 "WBL3" 60 2280,136 "SN2_3" 60 4080,256
+device msubckt sg13_lv_nmos 412 650 413 651 l=26 w=60 "SUB" "WWL2" 52 0 "WBL2" 60 2280,136 "SN2_2" 60 4080,256
+device msubckt sg13_lv_nmos 206 650 207 651 l=26 w=60 "SUB" "WWL2" 52 0 "WBL1" 60 2280,136 "SN2_1" 60 4080,256
+device msubckt sg13_lv_nmos 0 650 1 651 l=26 w=60 "SUB" "WWL2" 52 0 "WBL0" 60 2280,136 "SN2_0" 60 4080,256
+device msubckt sg13_lv_nmos 720 792 721 793 l=26 w=60 "SUB" "SN2_3" 52 0 "VSS" 60 4080,256 "a_720_818#" 60 1080,96
+device msubckt sg13_lv_nmos 514 792 515 793 l=26 w=60 "SUB" "SN2_2" 52 0 "VSS" 60 4080,256 "a_514_818#" 60 1080,96
+device msubckt sg13_lv_nmos 308 792 309 793 l=26 w=60 "SUB" "SN2_1" 52 0 "VSS" 60 4080,256 "a_308_818#" 60 1080,96
+device msubckt sg13_lv_nmos 102 792 103 793 l=26 w=60 "SUB" "SN2_0" 52 0 "VSS" 60 4080,256 "a_102_818#" 60 1080,96
+device msubckt sg13_lv_nmos 720 854 721 855 l=26 w=60 "SUB" "RWL2" 52 0 "a_720_818#" 60 1080,96 "RBL3" 60 2280,136
+device msubckt sg13_lv_nmos 514 854 515 855 l=26 w=60 "SUB" "RWL2" 52 0 "a_514_818#" 60 1080,96 "RBL2" 60 2280,136
+device msubckt sg13_lv_nmos 308 854 309 855 l=26 w=60 "SUB" "RWL2" 52 0 "a_308_818#" 60 1080,96 "RBL1" 60 2280,136
+device msubckt sg13_lv_nmos 102 854 103 855 l=26 w=60 "SUB" "RWL2" 52 0 "a_102_818#" 60 1080,96 "RBL0" 60 2280,136
+device msubckt sg13_lv_nmos 720 956 721 957 l=26 w=60 "SUB" "RWL3" 52 0 "RBL3" 60 2280,136 "a_720_982#" 60 1080,96
+device msubckt sg13_lv_nmos 514 956 515 957 l=26 w=60 "SUB" "RWL3" 52 0 "RBL2" 60 2280,136 "a_514_982#" 60 1080,96
+device msubckt sg13_lv_nmos 308 956 309 957 l=26 w=60 "SUB" "RWL3" 52 0 "RBL1" 60 2280,136 "a_308_982#" 60 1080,96
+device msubckt sg13_lv_nmos 102 956 103 957 l=26 w=60 "SUB" "RWL3" 52 0 "RBL0" 60 2280,136 "a_102_982#" 60 1080,96
+device msubckt sg13_lv_nmos 720 1018 721 1019 l=26 w=60 "SUB" "SN3_3" 52 0 "a_720_982#" 60 1080,96 "VSS" 60 4080,256
+device msubckt sg13_lv_nmos 514 1018 515 1019 l=26 w=60 "SUB" "SN3_2" 52 0 "a_514_982#" 60 1080,96 "VSS" 60 4080,256
+device msubckt sg13_lv_nmos 308 1018 309 1019 l=26 w=60 "SUB" "SN3_1" 52 0 "a_308_982#" 60 1080,96 "VSS" 60 4080,256
+device msubckt sg13_lv_nmos 102 1018 103 1019 l=26 w=60 "SUB" "SN3_0" 52 0 "a_102_982#" 60 1080,96 "VSS" 60 4080,256
+device msubckt sg13_lv_nmos 618 1160 619 1161 l=26 w=60 "SUB" "WWL3" 52 0 "SN3_3" 60 4080,256 "WBL3" 60 4080,256
+device msubckt sg13_lv_nmos 412 1160 413 1161 l=26 w=60 "SUB" "WWL3" 52 0 "SN3_2" 60 4080,256 "WBL2" 60 4080,256
+device msubckt sg13_lv_nmos 206 1160 207 1161 l=26 w=60 "SUB" "WWL3" 52 0 "SN3_1" 60 4080,256 "WBL1" 60 4080,256
+device msubckt sg13_lv_nmos 0 1160 1 1161 l=26 w=60 "SUB" "WWL3" 52 0 "SN3_0" 60 4080,256 "WBL0" 60 4080,256
