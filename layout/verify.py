@@ -1,0 +1,376 @@
+#!/usr/bin/env python3
+"""Verify and extract the bitcell tiles; write an append-only record.
+
+Run from the repo root with a clean tree (commit the layout first)::
+
+    uv run --no-project --with klayout==0.30.12 python3 layout/verify.py
+
+Needs the pinned `klt` (layout/toolchain.json), a standalone `klayout`,
+`magic`, and the pinned PDK under $PDK_ROOT (default ~/share/pdk). Exits
+non-zero, leaving no record, if any check fails.
+"""
+
+from __future__ import annotations
+
+import datetime
+import hashlib
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+import klayout.db as kdb
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(ROOT / "layout"), str(ROOT / "layout" / "bitcell")]
+import generate as gen  # noqa: E402
+import toolchain_pin  # noqa: E402
+
+KLT = os.environ.get("KLT", "klt")
+PDK_ROOT = Path(os.environ.get("PDK_ROOT") or Path.home() / "share" / "pdk")
+PDK = PDK_ROOT / "ihp-sg13g2"
+DRC_DIR = PDK / "libs.tech" / "klayout" / "tech" / "drc"
+NATIVE = {"main": "ihp-sg13g2.drc", "maximal": "rule_decks/sg13g2_maximal.drc"}
+# 6T SRAM references, um^2/bit (sources in issue #7; issue #1 picks the binding one)
+SRAM_6T = {"foundry_RM_IHPSG13": 3.50, "sg13g2_sram_drawn": 10.346}
+SUBARRAY = 32  # rows = columns assumed for edge overhead; LU.b allows < 40 um
+
+
+def fail(msg: str):
+    sys.exit(f"FAIL: {msg}")
+
+
+def run(cmd, ok=(0,), cwd=ROOT, **kw):
+    p = subprocess.run([str(c) for c in cmd], cwd=cwd, capture_output=True, text=True, **kw)
+    if p.returncode not in ok:
+        fail(f"exit {p.returncode}: {' '.join(map(str, cmd))}\n{p.stdout[-3000:]}\n{p.stderr[-3000:]}")
+    return p.stdout
+
+
+def scrub(text: str) -> str:
+    """Drop host paths from committed evidence."""
+    return text.replace(str(ROOT) + "/", "").replace(str(ROOT), ".").replace(str(Path.home()), "~")
+
+
+def klt_json(args, out: Path, ok=(0,)):
+    text = run([KLT, *args, "--format", "json"], ok=ok)
+    out.write_text(scrub(text))
+    return json.loads(text)
+
+
+# ----------------------------------------------------------------- DRC / LVS
+
+
+def bad_fixture(path: Path) -> None:
+    """Known-bad layout: Metal1 0.10 apart (M1.b) and a 0.10 wide line (M1.a)."""
+    ly = kdb.Layout()
+    ly.dbu = 0.001
+    top = ly.create_cell("drc_negative_control")
+    m1 = ly.layer(*gen.METAL1)
+    for x in (0.0, 0.30):
+        top.shapes(m1).insert(kdb.DBox(x, 0.0, x + 0.20, 2.0))
+    top.shapes(m1).insert(kdb.DBox(1.0, 0.0, 1.10, 2.0))
+    gen.write_gds(ly, path)
+
+
+def drc(gds: str, name: str, rec: Path, bad: Path) -> dict:
+    out = {}
+    r = klt_json(["drc", gds, "--deck", "sg13g2", "--portable-paths",
+                  "--negative-control", bad], rec / f"{name}.drc-curated.json")
+    if r["status"] != "clean" or r["violation_count"]:
+        fail(f"curated DRC on {name}: {r['status']} {r['rule_counts']}")
+    out["curated"] = r["status"]
+    for deck, rel in NATIVE.items():
+        r = klt_json(["drc", gds, "--engine", "klayout", "--deck-file", DRC_DIR / rel,
+                      "--pdk", "ihp-sg13g2", "--pdk-root", PDK_ROOT, "--deck-var", "threads=2",
+                      "--expect-rule-categories-file", f"layout/drc-categories/{deck}.txt",
+                      "--negative-control", bad, "--portable-paths"],
+                     rec / f"{name}.drc-pdk-{deck}.json")
+        if r["status"] != "clean" or r["violation_count"]:
+            fail(f"PDK {deck} DRC on {name}: {r['status']} {r['rule_counts']}")
+        out[f"pdk_{deck}"] = r["status"]
+    return out
+
+
+def lvs_request(gds: str, top: str, ref) -> str:
+    return json.dumps({
+        "layout": {"file": gds, "deck": "sg13g2", "top": top},
+        "reference": {"netlist": str(ref), "top": top, "form": "subckt-call", "deck": "sg13g2"},
+        "options": {"compare_mos_flavour": True},  # off by default: HV would match LV
+    })
+
+
+def lvs(gds: str, top: str, cell, rec: Path, scratch: Path) -> str:
+    ref = f"design/bitcell/{top}.spice"
+    r = klt_json(["lvs", lvs_request(gds, top, ref)], rec / f"{top}.lvs.json")
+    if r["status"] != "match" or r["error_count"]:
+        fail(f"LVS on {top}: {r['status']} {r['category_counts']}")
+    # negative controls: wrong write-FET flavour, and one rewired write gate
+    text = (ROOT / ref).read_text()
+    flavour = ("sg13_hv_nmos", "sg13_lv_nmos") if cell.hv_write else ("sg13_lv_nmos", "sg13_hv_nmos")
+    controls = {
+        "flavour": text.replace(flavour[0], flavour[1], 1),
+        "wiring": text.replace("XMW1_1 WBL1 WWL1", "XMW1_1 WBL1 WWL2", 1),
+    }
+    for kind, bad in controls.items():
+        if bad == text:
+            fail(f"LVS negative control {kind} did not change {ref}")
+        path = scratch / f"{top}.{kind}.spice"
+        path.write_text(bad)
+        r = json.loads(run([KLT, "lvs", lvs_request(gds, top, path), "--format", "json"], ok=(3,)))
+        if r["status"] != "mismatch":
+            fail(f"LVS negative control {kind} on {top} did not mismatch")
+    return "match (flavour and wiring negative controls mismatch)"
+
+
+# ---------------------------------------------------------------- extraction
+
+
+def roles(cell, i: int, j: int) -> dict[str, str]:
+    r = {"WWL": f"WWL{i}", "RWL": f"RWL{i}", "WBL": f"WBL{j}", "RBL": f"RBL{j}"}
+    if cell.three_t:
+        r["VSS"] = "VSS"
+    return r
+
+
+def summarise(cell, i, j, ground_ff: float, coupled: dict[str, float]) -> dict:
+    """Split one storage node's capacitance into own lines and everything else."""
+    own = roles(cell, i, j)
+    out = {"to_substrate": ground_ff}
+    for role, net in own.items():
+        out[role] = coupled.get(net, 0.0)
+    others = {n: c for n, c in coupled.items() if n not in own.values()}
+    for kind in ("WWL", "RWL", "WBL", "RBL", "SN"):
+        out[f"neighbour_{kind}"] = sum(c for n, c in others.items() if n.startswith(kind))
+    out["other"] = sum(c for n, c in others.items() if not re.match(r"(WWL|RWL|WBL|RBL|SN)\d", n))
+    out["total"] = ground_ff + sum(coupled.values())
+    return {k: round(v, 6) for k, v in out.items()}
+
+
+def extract_klt(gds: str, top: str, cell, bits, rec: Path, scratch: Path):
+    netlist = scratch / f"{top}.klt-pex.spice"
+    cmd = ["extract", gds, "--deck", "sg13g2", "--parasitics", "--critical-net-all",
+           "-o", netlist]
+    text = run([KLT, *cmd, "--format", "json"])
+    report = json.loads(text)
+    par = report["parasitics"]
+    if par["lateral_coupling"] != "computed":
+        fail(f"lateral coupling not computed on {top}: {par['lateral_coupling']}")
+    nets = {n["name"]: n for n in par["nets"]}
+    out = {}
+    for i, j in bits:
+        n = nets[f"SN{i}_{j}"]
+        coupled = {c["net"]: c["capacitance_ff"] for c in n["coupled"]}
+        out[f"{i},{j}"] = summarise(cell, i, j, n["capacitance_ff"], coupled)
+    if rec:
+        (rec / f"{top}.klt-pex.spice").write_text(scrub(netlist.read_text()))
+        (rec / f"{top}.klt-extract.json").write_text(scrub(text))
+    command = "klt " + " ".join(["extract", gds, "--deck sg13g2 --parasitics --critical-net-all"])
+    return out, command, par["lateral_coupling"]
+
+
+def extract_magic(gds: Path, top: str, cell, bits, rec: Path, scratch: Path):
+    work = scratch / f"magic-{top}"
+    work.mkdir()
+    # magic reads poly pin text on GatPoly.pin (5/2), not GatPoly.label (5/1)
+    ly = kdb.Layout()
+    ly.read(str(gds))
+    src, dst = ly.layer(*gen.POLY_LBL), ly.layer(5, 2)
+    for t in ly.cell(top).shapes(src).each(kdb.Shapes.STexts):
+        ly.cell(top).shapes(dst).insert(t.text)
+    ly.cell(top).shapes(src).clear()
+    gen.write_gds(ly, work / "in.gds")
+    (work / "ext.tcl").write_text(
+        f"gds readonly true\ngds rescale false\ngds read in.gds\nload {top}\n"
+        "select top cell\nextract all\nquit -noprompt\n")
+    rc = PDK / "libs.tech" / "magic" / "ihp-sg13g2.magicrc"
+    run(["magic", "-dnull", "-noconsole", "-rcfile", rc, "ext.tcl"], cwd=work,
+        env={**os.environ, "PDK_ROOT": str(PDK_ROOT)}, stdin=subprocess.DEVNULL, timeout=600)
+    ext = (work / f"{top}.ext").read_text()
+    ground, pairs, alias = {}, {}, {}
+    for line in ext.splitlines():
+        f = [x.strip('"') for x in line.split()]
+        if not f:
+            continue
+        if f[0] in ("node", "substrate"):
+            ground[f[1]] = float(f[3]) / 1000 if f[0] == "node" else 0.0  # aF -> fF
+        elif f[0] == "equiv":
+            alias[f[2]] = f[1]
+    for line in ext.splitlines():
+        f = [x.strip('"') for x in line.split()]
+        if f and f[0] == "cap":
+            a, b = (alias.get(n, n) for n in f[1:3])
+            for x, y in ((a, b), (b, a)):
+                pairs.setdefault(x, {})[y] = pairs.get(x, {}).get(y, 0.0) + float(f[3]) / 1000
+    names = set(ground) | set(alias)
+    out = {}
+    for i, j in bits:
+        for net in [f"SN{i}_{j}", *roles(cell, i, j).values()]:
+            if net not in names:
+                fail(f"magic lost net {net} on {top}")
+        sn = f"SN{i}_{j}"
+        out[f"{i},{j}"] = summarise(cell, i, j, ground[alias.get(sn, sn)], pairs.get(sn, {}))
+    if rec:
+        (rec / f"{top}.magic.ext").write_text(scrub(ext))
+    return out
+
+
+def interior(rows: int, cols: int):
+    return [(i, j) for i in range(1, rows - 1) for j in range(1, cols - 1)]
+
+
+def mean(bits: dict) -> dict:
+    keys = next(iter(bits.values()))
+    return {k: round(sum(b[k] for b in bits.values()) / len(bits), 6) for k in keys}
+
+
+def spread(*groups) -> float:
+    """Largest max-min (fF) of any component across every listed bit."""
+    every = [b for g in groups for b in g.values()]
+    return round(max(max(b[k] for b in every) - min(b[k] for b in every) for k in every[0]), 6)
+
+
+# ---------------------------------------------------------------------- area
+
+
+def area(cell, gds: Path, top: str) -> dict:
+    ly = kdb.Layout()
+    ly.read(str(gds))
+    bb = ly.cell(top).dbbox()
+    w, h = cell.width, cell.height
+    edge_left = -bb.left                      # tie column, drawn on one side
+    edge_y = max(-bb.bottom, bb.top - 4 * h)  # bitline run-out / termination
+    bit = w * h
+    n = SUBARRAY
+    with_edges = (n * w + 2 * edge_left) * (n * h + 2 * edge_y) / n**2
+    return {
+        "pitch_um": [w, h],
+        "area_per_bit_um2": round(bit, 4),
+        "ratio": {k: round(bit / v, 3) for k, v in SRAM_6T.items()},
+        "edge_left_um": round(edge_left, 3),
+        "edge_y_um": round(edge_y, 3),
+        f"area_per_bit_with_edges_{n}x{n}_um2": round(with_edges, 4),
+        "ratio_with_edges": {k: round(with_edges / v, 3) for k, v in SRAM_6T.items()},
+    }
+
+
+# -------------------------------------------------------------------- record
+
+
+def table(results: dict) -> str:
+    refs = list(SRAM_6T)
+    out = ["# Bitcell tile record", "", "## Area", "",
+           f"Per bit from the repeating pitch. Ratios are against {refs[0]} "
+           f"({SRAM_6T[refs[0]]} um^2) and {refs[1]} ({SRAM_6T[refs[1]]} um^2). "
+           f"'With edges' is a {SUBARRAY}x{SUBARRAY} sub-array with the drawn tie column on both "
+           "sides and the bitline termination; it is computed, not drawn, and has no periphery.", "",
+           "| Candidate | Pitch x (um) | Pitch y (um) | um^2/bit | vs foundry 6T | vs drawn 6T "
+           "| um^2/bit with edges | vs foundry 6T | vs drawn 6T |",
+           "|---|---|---|---|---|---|---|---|---|"]
+    for name, r in results.items():
+        a = r["area"]
+        edged = a[f"area_per_bit_with_edges_{SUBARRAY}x{SUBARRAY}_um2"]
+        out.append(f"| {name} | {a['pitch_um'][0]:.3f} | {a['pitch_um'][1]:.3f} "
+                   f"| {a['area_per_bit_um2']:.3f} | {a['ratio'][refs[0]]:.2f} | {a['ratio'][refs[1]]:.3f} "
+                   f"| {edged:.3f} | {a['ratio_with_edges'][refs[0]]:.2f} | {a['ratio_with_edges'][refs[1]]:.3f} |")
+    out += ["", "## Storage-node capacitance, interior bit of the 4x4 tile (fF)", "",
+            "Mean of the four interior bits. WWL/RWL/WBL/RBL are the bit's own lines; "
+            "'neighbours' is every other line and storage node. `klt` sees metal only, so its "
+            "WWL (and 3T RWL) values are zero by omission, not by measurement. `magic` includes "
+            "GatPoly. Neither includes contact fringe or the FET's own gate/junction capacitance.", ""]
+    cols = [(n, t) for n in results for t in ("klt", "magic")]
+    out.append("| Component | " + " | ".join(f"{n} {t}" for n, t in cols) + " |")
+    out.append("|---" * (len(cols) + 1) + "|")
+    all_keys = list(dict.fromkeys(k for n, t in cols for k in results[n][t]["mean"]))
+    for k in all_keys:
+        vals = [results[n][t]["mean"].get(k) for n, t in cols]
+        out.append(f"| {k} | " + " | ".join("-" if v is None else f"{v:.4f}" for v in vals) + " |")
+    out += ["", "## Periodicity", "",
+            "Largest difference (fF) of any component between the interior bits of the 4x4 tile "
+            "and of a 6x6 array from the same generator:", ""]
+    for name, r in results.items():
+        out.append(f"- {name}: klt {r['klt']['spread_4x4_vs_6x6_ff']}, magic {r['magic']['spread_4x4_vs_6x6_ff']}")
+    return "\n".join(out) + "\n"
+
+
+def main() -> None:
+    klt_version = toolchain_pin.check_klt(KLT)
+    pin = json.loads((ROOT / "sim" / "pdk.json").read_text())["release_tag"].lstrip("v")
+    pdk_version = (PDK / ".fetched-version").read_text().strip()
+    if pdk_version != pin:
+        fail(f"PDK {pdk_version} at {PDK} is not the pinned {pin}")
+    # the record names the commit it verified, so that commit must hold the inputs
+    dirty = run(["git", "status", "--porcelain", "--", "layout", "design", ":!layout/records"])
+    if dirty:
+        fail(f"commit the layout inputs before recording:\n{dirty}")
+    sha = run(["git", "rev-parse", "--short=7", "HEAD"]).strip()
+    stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%d-%H%M%S")
+    final = ROOT / "layout" / "records" / f"{stamp}-{sha}"
+    if final.exists():
+        fail(f"{final} exists; records are append-only")
+
+    with tempfile.TemporaryDirectory() as tmp:
+        scratch = Path(tmp)
+        rec = scratch / "record"
+        rec.mkdir()
+        bad = scratch / "bad.gds"
+        bad_fixture(bad)
+        results = {}
+        for name, cell in gen.CELLS.items():
+            top = gen.cell_name(cell, 4, 4)
+            gds = f"layout/bitcell/{top}.gds"
+            print(f"== {name}", flush=True)
+            # committed inputs must be what the generator produces
+            gen.write_gds(gen.build(cell, 4, 4), scratch / "regen.gds")
+            if (scratch / "regen.gds").read_bytes() != (ROOT / gds).read_bytes():
+                fail(f"{gds} differs from the generator's output")
+            if (ROOT / f"design/bitcell/{top}.spice").read_text() != gen.reference(cell, 4, 4):
+                fail(f"reference netlist for {top} differs from the generator's output")
+            top6 = gen.cell_name(cell, 6, 6)
+            gds6 = scratch / f"{top6}.gds"
+            gen.write_gds(gen.build(cell, 6, 6), gds6)
+
+            res = {"gds_sha256": hashlib.sha256((ROOT / gds).read_bytes()).hexdigest(),
+                   "area": area(cell, ROOT / gds, top),
+                   "drc": drc(gds, top, rec, bad),
+                   "lvs": lvs(gds, top, cell, rec, scratch)}
+            k4, command, lateral = extract_klt(gds, top, cell, interior(4, 4), rec, scratch)
+            k6, _, _ = extract_klt(str(gds6), top6, cell, interior(6, 6), None, scratch)
+            m4 = extract_magic(ROOT / gds, top, cell, interior(4, 4), rec, scratch)
+            m6 = extract_magic(gds6, top6, cell, interior(6, 6), None, scratch)
+            res["klt"] = {"command": command, "lateral_coupling": lateral,
+                          "interior_bits_ff": k4, "mean": mean(k4),
+                          "spread_4x4_vs_6x6_ff": spread(k4, k6)}
+            res["magic"] = {"interior_bits_ff": m4, "mean": mean(m4),
+                            "spread_4x4_vs_6x6_ff": spread(m4, m6)}
+            results[name] = res
+
+        record = {
+            "commit": sha,
+            "created_utc": stamp,
+            "versions": {
+                "klt": klt_version,
+                "klayout_application": run(["klayout", "-v"]).strip(),
+                "klayout_python": kdb.__version__,
+                "magic": run(["magic", "--version"]).strip(),
+                "pdk": f"ihp-sg13g2 {pdk_version}",
+            },
+            "sram_6t_reference_um2": SRAM_6T,
+            "waivers": [],
+            "sram_marker_layer_used": False,
+            "candidates": results,
+        }
+        (rec / "record.json").write_text(json.dumps(record, indent=2) + "\n")
+        (rec / "summary.md").write_text(table(results))
+        final.parent.mkdir(exist_ok=True)
+        shutil.copytree(rec, final)
+    print((final / "summary.md").read_text())
+    print(f"record: {final.relative_to(ROOT)}")
+
+
+if __name__ == "__main__":
+    main()
