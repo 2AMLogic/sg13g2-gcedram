@@ -196,16 +196,20 @@ def find_pdk(sim_dir: Path | None = None) -> Pdk:
     """Locate a PDK install, or raise :class:`PdkNotFound` / :class:`PdkConfigError`."""
     sim_dir = sim_dir or SIM_DIR
     config = _load_config(sim_dir)
+    # Integrity pins come from the committed file only: a local override may
+    # relocate the PDK, never redefine what counts as the pinned release.
+    committed_path = sim_dir / CONFIG_FILENAME
+    committed = json.loads(committed_path.read_text()) if committed_path.is_file() else {}
 
     name = _require_config(config, "name", sim_dir)
     model_lib_rels = tuple(_require_config(config, "model_libs", sim_dir))
     extras = dict(
         model_lib_rels=model_lib_rels,
         design_include_rel=config.get("design_include"),
-        osdi_names=tuple(config.get("osdi") or ()),
+        osdi_names=tuple(committed.get("osdi") or ()),
         osdi_dir=_expand(os.environ.get("SG13G2_OSDI_DIR") or str(sim_dir / "_osdi")),
-        model_sha256=tuple((config.get("model_sha256") or {}).items()),
-        va_sha256=tuple((config.get("va_sha256") or {}).items()),
+        model_sha256=tuple((committed.get("model_sha256") or {}).items()),
+        va_sha256=tuple((committed.get("va_sha256") or {}).items()),
     )
     variant = os.environ.get("PDK") or config.get("variant") or config.get("default_variant")
     if not variant:

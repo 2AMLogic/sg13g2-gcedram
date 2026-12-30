@@ -62,6 +62,9 @@ class BaseExtensions:
     data_provenance: str = ""
     extra: dict[str, str] = field(default_factory=dict)
     notes: list[str] = field(default_factory=list)
+    #: Items the run does not validate. Shown in the verdict, so a passing
+    #: record never reads as covering them.
+    unsupported: list[str] = field(default_factory=list)
 
     @property
     def is_characterization(self) -> bool:
@@ -110,6 +113,7 @@ MANIFEST_KEYS: dict[str, str] = {
     "data_provenance": "data_provenance",
     "extra": "extra",
     "notes": "notes",
+    "unsupported": "unsupported",
 }
 
 
@@ -164,6 +168,11 @@ def _check_types(kwargs: dict) -> None:
                     f"{where}: 'extra' value for key {k!r} must be a string, "
                     f"got {type(v).__name__}"
                 )
+    if "unsupported" in kwargs:
+        items = kwargs["unsupported"]
+        if not isinstance(items, list) or not all(isinstance(i, str) and i for i in items):
+            raise EvidenceFormatError(
+                f"{where}: 'unsupported' must be an array of non-empty strings")
     if "notes" in kwargs:
         notes = kwargs["notes"]
         if not isinstance(notes, list):

@@ -1,11 +1,13 @@
 """Terminal safe-operating-area (SOA) checks for SG13G2 MOS devices.
 
-Every ``sg13_{lv,hv}_{n,p}mos`` instance in a netlist fragment is found
-automatically (including inside fragment ``.subckt``s); its d/g/s/b node
+Every SG13G2 MOS device ngspice instantiates is found automatically from its expanded
+circuit listing; its d/g/s/b node
 voltages are dumped after each ``op`` / ``dc`` / ``tran`` analysis and the
 differences are checked at every solved point and accepted timestep, in both
 polarities. There is no manifest switch to turn this off, and missing or
-nonfinite data fails the point.
+nonfinite data fails the point. A transient table must hold every accepted
+timestep, so output settings that drop or resample points (``interp``, a
+nonzero output start, ``uic``) fail the point.
 
 LIMITS. The pinned PDK (libs.doc/doc/SG13G2_os_process_spec.pdf, chapter 2)
 states |VGS| <= 1.65 V @ 125 C for the LV devices and <= 3.3 V (maximum)
@@ -33,7 +35,9 @@ GROUND = ("0", "gnd")
 #: Floating-point allowance so a value exactly at a limit passes.
 _TOLERANCE_V = 1e-9
 
-_MOS_RE = re.compile(r"sg13_(lv|hv)_[np]mos")
+# `listing expand` element line: "  253 : n.x1.xi.nsg13_lv_nmos d g s b model ..."
+_ELEMENT_RE = re.compile(r"^\s*\d+ : (\S+)\s+(.*)$")
+_MODEL_RE = re.compile(r"(?:^|:)sg13g2_(lv|hv)_[np]mos_psp$")
 
 
 class SoaError(ValueError):
@@ -47,73 +51,39 @@ class Device:
     nodes: tuple[str, str, str, str]  # d, g, s, b
 
 
-def _cards(text: str) -> list[list[str]]:
-    joined: list[str] = []
-    for raw in text.lower().splitlines():
-        line = re.split(r"(?:^|\s)\$|;|//", raw.strip())[0].strip()
-        if not line or line.startswith("*"):
-            continue
-        if line.startswith("+") and joined:
-            joined[-1] += " " + line[1:]
-        else:
-            joined.append(line)
-    return [re.sub(r"\s*=\s*", "=", line).split() for line in joined]
+def instantiated_devices(listing: str) -> list[Device]:
+    """Every MOS device ngspice actually built, from its ``listing expand``.
 
-
-def find_devices(netlist: str) -> list[Device]:
-    """Every SG13G2 MOS instance, with ngspice's flattened node names."""
-    top: list[list[str]] = []
-    subckts: dict[str, tuple[list[str], list[list[str]]]] = {}
-    global_nodes = set(GROUND)
-    stack: list[list[list[str]]] = [top]
-    for card in _cards(netlist):
-        if card[0] == ".subckt":
-            body: list[list[str]] = []
-            subckts[card[1]] = ([t for t in card[2:] if "=" not in t and t != "params:"], body)
-            stack.append(body)
-        elif card[0].startswith((".ends", ".eom")):
-            stack.pop()
-        elif card[0] == ".global":
-            global_nodes.update(card[1:])
-        else:
-            stack[-1].append(card)
-
+    Reading ngspice's own flattened circuit covers subcircuit wrappers,
+    included files, injected subcircuits and parameter expressions. Any MOS or
+    OSDI element that is not a recognised SG13G2 device with its four external
+    terminals is refused.
+    """
     devices: list[Device] = []
-
-    def walk(cards, prefix: str, ports: dict[str, str], seen: tuple[str, ...]) -> None:
-        def node(name: str) -> str:
-            if name in GROUND:
-                return "0"
-            if name in global_nodes:
-                return name
-            return ports.get(name, f"{prefix}{name}")
-
-        for card in cards:
-            if card[0][0] in "mn":
+    elements = 0
+    for line in listing.splitlines():
+        match = _ELEMENT_RE.match(line)
+        if not match:
+            continue
+        name, fields = match.group(1), match.group(2).split()
+        if name.startswith("."):
+            continue
+        elements += 1
+        if name[0] not in "mn":
+            continue
+        model = _MODEL_RE.search(fields[4]) if len(fields) > 4 else None
+        if name[0] != "n" or not model:
+            raise SoaError(f"MOS/OSDI element {name!r} is not a recognised SG13G2 device")
+        nodes = tuple(fields[:4])
+        if name.startswith("n."):
+            instance = name[2:].rsplit(".", 1)[0]
+            if any(node.startswith(f"{instance}.") for node in nodes):
                 raise SoaError(
-                    f"direct MOS/OSDI element {prefix}{card[0]!r} is not SOA-checkable; "
-                    "instantiate the PDK subcircuits (X... d g s b sg13_*mos)")
-            if card[0][0] != "x":
-                continue
-            fields = [t for t in card[1:] if "=" not in t and t != "params:"]
-            if not fields:
-                raise SoaError(f"unparsable instance line for {prefix}{card[0]}")
-            model, nodes = fields[-1], [node(n) for n in fields[:-1]]
-            name = f"{prefix}{card[0]}"
-            flavor = _MOS_RE.fullmatch(model)
-            if flavor:
-                if len(nodes) != 4:
-                    raise SoaError(f"{name}: expected 4 terminals (d g s b), got {len(nodes)}")
-                devices.append(Device(name, flavor.group(1), tuple(nodes)))
-            elif model in subckts:
-                formal, body = subckts[model]
-                if model in seen or len(formal) != len(nodes):
-                    raise SoaError(f"{name}: cannot expand subcircuit {model}")
-                walk(body, f"{name}.", dict(zip(formal, nodes)), (*seen, model))
-            elif _MOS_RE.search(model):
-                raise SoaError(f"{name}: unrecognised MOS model {model!r}")
-
-    walk(top, "", {}, ())
+                    f"{name}: connects through nodes internal to its PDK subcircuit "
+                    "(e.g. rfmode=1), so its external terminals cannot be checked")
+        devices.append(Device(name, model.group(1), nodes))
+    if not elements:
+        raise SoaError("ngspice listed no circuit elements")
     return devices
 
 
@@ -130,6 +100,10 @@ def check_analyses(analyses) -> None:
     """With MOS devices present, every analysis command must be one whose
     stress is either checked (op/dc/tran) or small-signal (ac)."""
     for analysis in analyses:
+        if ";" in analysis or "\n" in analysis:
+            raise SoaError(f"analysis {analysis!r}: one command per entry")
+        if "uic" in analysis.lower().split():
+            raise SoaError(f"analysis {analysis!r}: uic omits the initial point from the data")
         if not (is_waveform(analysis) or analysis.split()[0].lower() == "ac"):
             raise SoaError(f"analysis {analysis!r}: only op, dc, tran and ac can be SOA-covered")
     if not any(is_waveform(a) for a in analyses):
@@ -215,15 +189,36 @@ def evaluate(devices: list[Device], waveforms) -> dict:
     }
 
 
-def evaluate_dumps(devices: list[Device], dumps: list[tuple[Path, str]]) -> dict:
+def check_time_axis(time: list[float] | None, solved: int | None) -> None:
+    """A transient table must be the whole solved waveform."""
+    if time is None or solved is None:
+        raise SoaError("no time axis or no accepted-timestep count")
+    if not all(math.isfinite(t) for t in time) or any(b < a for a, b in zip(time, time[1:])):
+        raise SoaError("time axis is not finite and monotonic")
+    if time[0] != 0.0 or len(time) != solved:
+        raise SoaError(
+            f"{len(time)} samples from t={time[0]:.6g} s for {solved} accepted timepoints; "
+            "output settings discarded part of the waveform")
+
+
+def evaluate_dumps(
+    devices: list[Device], dumps: list[tuple[Path, str]], solved: list[int] | None = None,
+) -> dict:
+    """``solved``: accepted timepoints of each ``tran`` dump, in order."""
     nodes = probe_nodes(devices)
     waveforms, errors = [], []
+    counts = iter(solved or [])
     for path, analysis in dumps:
+        is_tran = analysis.split()[0].lower() == "tran"
+        count = next(counts, None) if is_tran else None
         if not nodes:  # every terminal grounded: nothing to dump
             waveforms.append((analysis, None, {}))
             continue
         try:
-            waveforms.append((analysis, *parse_dump(path.read_text(), nodes)))
+            time, values = parse_dump(path.read_text(), nodes)
+            if is_tran:
+                check_time_axis(time, count)
+            waveforms.append((analysis, time, values))
         except (OSError, SoaError) as exc:
             errors.append(f"{analysis}: missing or invalid stress data: {exc}")
     result = evaluate(devices, waveforms)

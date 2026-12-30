@@ -25,17 +25,15 @@ SIM = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SIM))
 
 from harness import integrity  # noqa: E402
+from harness.integrity import LLVM_SHA256, OPENVAF_SHA256, OPENVAF_TAG  # noqa: E402
 from harness.pdk import find_pdk  # noqa: E402
 
-OPENVAF_TAG = "v24.0.1mob"
 OPENVAF_ASSET = f"openvaf-r-{OPENVAF_TAG}-linux-x86_64.tar.gz"
 OPENVAF_URL = ("https://github.com/OpenVAF/OpenVAF-Reloaded/releases/download/"
                f"{OPENVAF_TAG}/{OPENVAF_ASSET}")
-OPENVAF_SHA256 = "3297e32f68becf5e0d4709d7f731d7d26f87f88dc136041334677d3ab36279e3"
 # openvaf-r ships lib/libLLVM.so.21.1 as a dangling symlink; supply the real one.
 LLVM_URL = ("https://apt.llvm.org/noble/pool/main/l/llvm-toolchain-21/"
             "libllvm21_21.1.8~++20251221032922+2078da43e25a-1~exp1~20251221153059.70_amd64.deb")
-LLVM_SHA256 = "f1f058fff19f9d711c32b9efe5cd473dd2f0e7d5338d082fa5a25858322048cd"
 
 
 def fetch(url: str, sha: str, dest: Path) -> Path:
@@ -74,13 +72,10 @@ def build(pdk) -> None:
 
     pdk.osdi_dir.mkdir(parents=True, exist_ok=True)
     for name, lib in zip(pdk.osdi_names, pdk.osdi_libs):
-        # -D__NGSPICE__ mirrors the PDK's own openvaf-compile-va.sh.
-        subprocess.run([str(compiler), "-D__NGSPICE__", "-o", str(lib),
+        subprocess.run([str(compiler), *integrity.BUILD_PINS["build_flags"], "-o", str(lib),
                         f"{Path(name).stem}.va"], cwd=va_dir, env=env, check=True)
     receipt = {
-        "compiler": version, "compiler_release": OPENVAF_TAG,
-        "compiler_archive_sha256": OPENVAF_SHA256, "libllvm_deb_sha256": LLVM_SHA256,
-        "build_flags": ["-D__NGSPICE__"], "platform": "linux-x86_64",
+        "compiler": version, **integrity.BUILD_PINS,
         "va_sha256": dict(pdk.va_sha256),
         "outputs": {lib.name: integrity.sha256(lib) for lib in pdk.osdi_libs},
     }

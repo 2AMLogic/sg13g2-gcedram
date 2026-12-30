@@ -22,6 +22,17 @@ from pathlib import Path
 from .pdk import Pdk
 
 RECEIPT = "receipt.json"
+#: Pinned OSDI toolchain; a receipt that names anything else is not reused.
+OPENVAF_TAG = "v24.0.1mob"
+OPENVAF_SHA256 = "3297e32f68becf5e0d4709d7f731d7d26f87f88dc136041334677d3ab36279e3"
+LLVM_SHA256 = "f1f058fff19f9d711c32b9efe5cd473dd2f0e7d5338d082fa5a25858322048cd"
+BUILD_PINS = {
+    "compiler_release": OPENVAF_TAG,
+    "compiler_archive_sha256": OPENVAF_SHA256,
+    "libllvm_deb_sha256": LLVM_SHA256,
+    "build_flags": ["-D__NGSPICE__"],  # mirrors the PDK's openvaf-compile-va.sh
+    "platform": "linux-x86_64",
+}
 BUILD_HINT = "build them with: python3 sim/tools/build_osdi.py"
 PROBE_DEVICES = ("sg13_lv_nmos", "sg13_lv_pmos", "sg13_hv_nmos", "sg13_hv_pmos")
 
@@ -38,6 +49,14 @@ def sha256(path: Path) -> str:
 
 
 def verify_models(pdk: Pdk) -> dict:
+    """Hash every pinned file, and require every file a deck loads to be one."""
+    pinned_rels = {rel for rel, _ in pdk.model_sha256}
+    loaded = (*pdk.model_lib_rels, *filter(None, [pdk.design_include_rel]))
+    unpinned = [rel for rel in loaded if rel not in pinned_rels]
+    if unpinned:
+        raise IntegrityError(
+            f"decks would load unpinned model file(s): {', '.join(unpinned)}; "
+            "only files listed in sim/pdk.json model_sha256 may be used")
     for rel, pinned in pdk.model_sha256:
         found = sha256(pdk.path / rel)
         if found != pinned:
@@ -61,6 +80,10 @@ def verify_osdi(pdk: Pdk) -> dict:
         raise IntegrityError(f"unusable {receipt_path}: {exc!r}; {BUILD_HINT}") from exc
     if sources != dict(pdk.va_sha256):
         raise IntegrityError(f"OSDI binaries were built from other Verilog-A sources; {BUILD_HINT}")
+    stale = [key for key, value in BUILD_PINS.items() if receipt.get(key) != value]
+    if stale:
+        raise IntegrityError(
+            f"OSDI build receipt differs from the pinned {', '.join(stale)}; {BUILD_HINT} --force")
     for lib in pdk.osdi_libs:
         if outputs.get(lib.name) != sha256(lib):
             raise IntegrityError(f"{lib} does not match its build receipt; {BUILD_HINT} --force")

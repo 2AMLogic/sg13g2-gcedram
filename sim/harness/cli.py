@@ -385,6 +385,8 @@ def _simulate_and_record(
     results = run_grid(
         tb, pdk, points, workdir, jobs=args.jobs, log_dir=log_dir, num_threads=args.num_threads
     )
+    for item in tb.evidence.unsupported:
+        print(f"UNSUPPORTED (not validated): {item}")
 
     if record_id is None:
         # Disposable run: the same shared analysis the record builder runs

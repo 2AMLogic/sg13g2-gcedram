@@ -17,12 +17,13 @@
     "gmin=1e-15"
   ],
   "analyses": [
-    "op",
     "ac lin 1 1meg 1meg",
-    "tran 20p 5n"
+    "tran 20p 5n",
+    "op"
   ],
   "measure": {
-    "ioff_lv_n": "abs(op1.vd_off_lv_n#branch)",
+    "ioff_branch_lv_n": "abs(op1.vd_off_lv_n#branch)",
+    "ioff_lv_n": "abs(@n.xoff_lv_n.nsg13_lv_nmos[ide])",
     "ig_off_lv_n": "abs(op1.vg_off_lv_n#branch)",
     "ig_on_lv_n": "abs(op1.vg_on_lv_n#branch)",
     "cgg_off_lv_n": "-imag(ac1.vg_off_lv_n#branch)/(2*pi*1e6)",
@@ -30,7 +31,8 @@
     "iginv_lv_n": "@n.xoff_lv_n.nsg13_lv_nmos[lp_iginv]",
     "igov_lv_n": "@n.xoff_lv_n.nsg13_lv_nmos[lp_igov]",
     "igovd_lv_n": "@n.xoff_lv_n.nsg13_lv_nmos[lp_igovd]",
-    "ioff_lv_p": "abs(op1.vd_off_lv_p#branch)",
+    "ioff_branch_lv_p": "abs(op1.vd_off_lv_p#branch)",
+    "ioff_lv_p": "abs(@n.xoff_lv_p.nsg13_lv_pmos[ide])",
     "ig_off_lv_p": "abs(op1.vg_off_lv_p#branch)",
     "ig_on_lv_p": "abs(op1.vg_on_lv_p#branch)",
     "cgg_off_lv_p": "-imag(ac1.vg_off_lv_p#branch)/(2*pi*1e6)",
@@ -38,7 +40,8 @@
     "iginv_lv_p": "@n.xoff_lv_p.nsg13_lv_pmos[lp_iginv]",
     "igov_lv_p": "@n.xoff_lv_p.nsg13_lv_pmos[lp_igov]",
     "igovd_lv_p": "@n.xoff_lv_p.nsg13_lv_pmos[lp_igovd]",
-    "ioff_hv_n": "abs(op1.vd_off_hv_n#branch)",
+    "ioff_branch_hv_n": "abs(op1.vd_off_hv_n#branch)",
+    "ioff_hv_n": "abs(@n.xoff_hv_n.nsg13_hv_nmos[ide])",
     "ig_off_hv_n": "abs(op1.vg_off_hv_n#branch)",
     "ig_on_hv_n": "abs(op1.vg_on_hv_n#branch)",
     "cgg_off_hv_n": "-imag(ac1.vg_off_hv_n#branch)/(2*pi*1e6)",
@@ -46,7 +49,8 @@
     "iginv_hv_n": "@n.xoff_hv_n.nsg13_hv_nmos[lp_iginv]",
     "igov_hv_n": "@n.xoff_hv_n.nsg13_hv_nmos[lp_igov]",
     "igovd_hv_n": "@n.xoff_hv_n.nsg13_hv_nmos[lp_igovd]",
-    "ioff_hv_p": "abs(op1.vd_off_hv_p#branch)",
+    "ioff_branch_hv_p": "abs(op1.vd_off_hv_p#branch)",
+    "ioff_hv_p": "abs(@n.xoff_hv_p.nsg13_hv_pmos[ide])",
     "ig_off_hv_p": "abs(op1.vg_off_hv_p#branch)",
     "ig_on_hv_p": "abs(op1.vg_on_hv_p#branch)",
     "cgg_off_hv_p": "-imag(ac1.vg_off_hv_p#branch)/(2*pi*1e6)",
@@ -187,7 +191,11 @@
     "notes": [
       "HV GATE CURRENT IS NOT MODELED: the pinned PDK sets iginvlw = igovw = igovdw = 0 for sg13_hv_nmos/pmos (swigate = 1). ig_*_hv_* values are model zeros, checked only to confirm that state; they are not evidence of low HV gate leakage.",
       "LV PSP103 gate-current model: swigate = 1 with nonzero iginv/igov/igovd (recorded per point).",
-      "Device-level characterization; not bitcell retention."
+      "Device-level characterization; not bitcell retention.",
+      "ioff_* is the PSP103 total drain current (ide). ioff_branch_* is the raw supply-branch current, which also carries the model's fixed numerical drain-source shunt (GMIN = 1e-15 S in PSP103_macrodefs.include, about 1 fA per volt of Vds) and is not checked."
+    ],
+    "unsupported": [
+      "HV NMOS/PMOS gate leakage: NOT VALIDATED. The pinned PDK sets the HV tunneling coefficients to zero, so no supported evidence source exists (issue #2 stays open for this item)."
     ]
   }
 }

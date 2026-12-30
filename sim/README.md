@@ -37,13 +37,20 @@ CI (`.github/workflows/sim.yml`) runs these same commands.
 `run` and `selftest` refuse to simulate on: a wrong or unidentifiable PDK
 revision or an old ngspice (`--allow-toolchain-drift` exists, and is recorded;
 do not use it for qualifying evidence); a model file that differs from the
-pin, or a missing / unreceipted / unloadable OSDI library (no override).
+pin, or a missing / unreceipted / unloadable OSDI library (no override). Every
+model file a deck loads must be listed in the committed `pdk.json`
+`model_sha256` (`pdk.local.json` cannot supply pins), and an OSDI receipt from
+another compiler release or other build flags is not reused.
 
 ## Terminal SOA
 
-Applied automatically to every `sg13_{lv,hv}_{n,p}mos` instance in any
-testbench fragment (`harness/soa.py`), after each `op`, `dc` and `tran`
-analysis, at every point and timestep.
+Applied automatically to every SG13G2 MOS device ngspice instantiates
+(`harness/soa.py`, read from `listing expand`, so wrappers, injected
+subcircuits and parameter expressions are covered), after each `op`, `dc` and
+`tran` analysis, at every point and timestep. A transient dump must start at
+t = 0 and hold every accepted timepoint: `interp`, a nonzero output start and
+`uic` fail the point, as does any MOS element whose coverage cannot be
+established (including `rfmode=1`, whose terminals are internal).
 
 | Flavor | Limit on the magnitude | Pairs |
 |---|---|---|
@@ -68,7 +75,8 @@ devices are characterized at core bias, not at 3.3 V. PMOS bias is mirrored
 
 | Measurement | Bias (NMOS; source = body = 0) | Method |
 |---|---|---|
-| `ioff_*` [A] | VG = 0, VD = VDD | magnitude of the DC drain terminal current (subthreshold + GIDL + junction + gate-drain tunneling) |
+| `ioff_*` [A] | VG = 0, VD = VDD | magnitude of the PSP103 total drain current `ide` (subthreshold + GIDL + junction + gate-drain tunneling); the leakage checks apply to this |
+| `ioff_branch_*` [A] | same | raw drain-supply branch current, unchecked: `ide` plus the model's fixed 1e-15 S drain-source shunt (about 1 fA per volt; not affected by `.options gmin`) |
 | `ig_off_*` [A] | same | magnitude of the DC gate terminal current |
 | `ig_on_*` [A] | VG = VDD, VD = 0 | magnitude of the DC gate terminal current |
 | `cgg_off_*`, `cgg_on_*` [F] | the two biases above | -Im(IG)/(2 pi f) for 1 V AC on the gate, f = 1 MHz; includes overlap/fringe |
@@ -82,7 +90,9 @@ so SOA is exercised on a waveform for both flavors.
 required to be nonzero. **The pinned PDK sets the HV gate-current
 coefficients to zero**, so `ig_*_hv_*` are model zeros. The manifest checks
 that they are zero only so that a PDK change is noticed. They are **not**
-validated HV gate leakage, and a retention study must not rely on them.
+validated HV gate leakage, and a retention study must not rely on them. The
+record reports HV gate leakage as **UNSUPPORTED**, and issue #2 stays open for
+it until a supported source of evidence exists.
 
 These are isolated-device numbers. They are not bitcell retention: no storage
 node, wordline coupling, extracted capacitance or mismatch is involved.

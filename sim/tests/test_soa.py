@@ -66,27 +66,37 @@ class Limits(unittest.TestCase):
                 soa.parse_dump(text, ["a"])
 
 
+def listing(*elements):
+    return "".join(f"    {i} : {line}\n" for i, line in enumerate(elements, 1))
+
+
 class Netlist(unittest.TestCase):
-    def test_devices_are_found_through_subcircuits_and_continuations(self):
-        found = soa.find_devices(
-            ".subckt cell bl wl\n"
-            "Xw bl wl sn 0 sg13_hv_nmos w = 1u\n+ l=0.6u ; write device\n"
-            ".ends\n"
-            "Xc0 bl0 wwl cell\n"
-            "XP d g vdd vdd sg13_lv_pmos w=1u l=0.13u\n")
+    def test_devices_come_from_the_expanded_listing(self):
+        found = soa.instantiated_devices(listing(
+            ".global gnd",
+            "vg g 0 1",
+            "n.x1.xi.nsg13_lv_nmos bl g x1.sn 0 x1.xi:sg13g2_lv_nmos_psp w= 1e-06",
+            "n.x2.nsg13_hv_pmos d g vdd vdd x2:sg13g2_hv_pmos_psp w= 1e-06"))
         self.assertEqual(
             {(d.name, d.flavor, d.nodes) for d in found},
-            {("xc0.xw", "hv", ("bl0", "wwl", "xc0.sn", "0")),
-             ("xp", "lv", ("d", "g", "vdd", "vdd"))})
+            {("n.x1.xi.nsg13_lv_nmos", "lv", ("bl", "g", "x1.sn", "0")),
+             ("n.x2.nsg13_hv_pmos", "hv", ("d", "g", "vdd", "vdd"))})
 
-    def test_uncheckable_netlists_and_analyses_are_refused(self):
-        with self.assertRaises(soa.SoaError):
-            soa.find_devices("M1 d g s b somemodel\n")
-        with self.assertRaises(soa.SoaError):
-            soa.find_devices("X1 d g s sg13_lv_nmos\n")
-        for analyses in (["run"], ["ac lin 1 1 1"]):
+    def test_uncheckable_circuits_and_analyses_are_refused(self):
+        for text in ("", listing("m1 d g s b somemodel"), listing("n1 d g s b somemodel"),
+                     listing("n.x1.nsg13_lv_nmos d x1.g 0 0 x1:sg13g2_lv_nmos_psp")):
+            with self.subTest(text=text), self.assertRaises(soa.SoaError):
+                soa.instantiated_devices(text)
+        for analyses in (["run"], ["ac lin 1 1 1"], ["tran 1n 4n uic"], ["op; tran 1n 4n"]):
             with self.subTest(analyses=analyses), self.assertRaises(soa.SoaError):
                 soa.check_analyses(analyses)
+
+    def test_incomplete_or_invalid_time_axis_is_refused(self):
+        soa.check_time_axis([0.0, 1e-9], 2)
+        for time, solved in (([0.0, math.nan], 2), ([0.0, 2e-9, 1e-9], 3), ([1e-9, 2e-9], 2),
+                             ([0.0, 1e-9], 80), (None, 2), ([0.0], None)):
+            with self.subTest(time=time, solved=solved), self.assertRaises(soa.SoaError):
+                soa.check_time_axis(time, solved)
 
 
 class Toolchain(unittest.TestCase):

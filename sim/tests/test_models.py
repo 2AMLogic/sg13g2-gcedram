@@ -27,7 +27,7 @@ class PlantedFaults(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.tmp = Path(tmp.name)
 
-    def _run(self, netlist, analyses):
+    def _run(self, netlist, analyses, **kwargs):
         testbench = self.tmp / "exp" / "testbench"
         testbench.mkdir(parents=True, exist_ok=True)
         (testbench / "n.spice").write_text(netlist)
@@ -35,7 +35,8 @@ class PlantedFaults(unittest.TestCase):
             "netlist": "n.spice", "analyses": analyses,
             "measure": {"x": "1"}, "checks": {"x": {"max": 2}}}))
         return run_point(load(testbench), self.pdk,
-                         PvtPoint(CORNERS["tt"], 27.0, 1.2), self.tmp / "work")
+                         PvtPoint(CORNERS["tt"], 27.0, 1.2), self.tmp / "work",
+                         **kwargs)
 
     def test_transient_gate_pulse_beyond_limit_fails_the_point(self):
         for model, length, peak in (("sg13_lv_nmos", "0.13u", 1.8),
@@ -48,8 +49,46 @@ class PlantedFaults(unittest.TestCase):
                     f"xm 0 g 0 0 {model} w=1u l={length}\n",
                     ["op", "tran 50p 4n"])
                 self.assertEqual(result.status, "failed", result.message)
-                self.assertIn("SOA violation: xm vg", result.message)
+                self.assertRegex(result.message, r"SOA violation: n\.xm\.\S+ vg")
                 self.assertIsNotNone(result.soa["violations"][0]["time_s"])
+
+    def test_over_limit_device_is_found_however_it_is_written(self):
+        device = "sg13_lv_nmos w={w} l=0.13u"
+        for name, netlist, extra in (
+            ("expression", "xm 0 g 0 0 " + device.format(w="{0.5u + 0.5u}"), None),
+            ("wrapper", "xw g wrapper", lambda pdk: [
+                ".subckt wrapper g", "xm 0 g 0 0 " + device.format(w="1u"), ".ends"]),
+        ):
+            with self.subTest(name=name):
+                result = self._run(f"vg g 0 2.0\n{netlist}\n", ["op"], extra_subckts=extra)
+                self.assertEqual(result.status, "failed", result.message)
+                self.assertEqual(result.soa["devices"]["lv"], 1, result.message)
+                self.assertIn("SOA violation", result.message)
+
+    def test_output_settings_cannot_hide_a_transient_peak(self):
+        netlist = ("vg g 0 dc 0 pulse(0 2.0 0.2n 20p 20p 50p 10n)\n"
+                   "xm 0 g 0 0 sg13_lv_nmos w=1u l=0.13u\n")
+        for extra, analysis in ((".option interp\n", "tran 1n 4n"), ("", "tran 1n 4n 1n")):
+            with self.subTest(extra=extra, analysis=analysis):
+                result = self._run(netlist + extra, [analysis])
+                self.assertEqual(result.status, "failed", result.message)
+                self.assertIn("discarded part of the waveform", result.message)
+
+    def test_unpinned_model_library_is_refused(self):
+        rels = ("elsewhere/cornerMOSlv.lib", self.pdk.model_lib_rels[1])
+        with self.assertRaisesRegex(integrity.IntegrityError, "unpinned"):
+            integrity.verify_models(dataclasses.replace(self.pdk, model_lib_rels=rels))
+
+    def test_receipt_from_another_compiler_or_flags_is_refused(self):
+        copy = self.tmp / "osdi"
+        shutil.copytree(self.pdk.osdi_dir, copy)
+        pdk = dataclasses.replace(self.pdk, osdi_dir=copy)
+        good = json.loads((copy / integrity.RECEIPT).read_text())
+        for key, value in (("compiler_release", "v0"), ("build_flags", [])):
+            with self.subTest(key=key):
+                (copy / integrity.RECEIPT).write_text(json.dumps({**good, key: value}))
+                with self.assertRaisesRegex(integrity.IntegrityError, key):
+                    integrity.verify_osdi(pdk)
 
     def test_in_range_point_passes(self):
         result = self._run("vg g 0 1.65\nxm 0 g 0 0 sg13_lv_nmos w=1u l=0.13u\n", ["op"])
