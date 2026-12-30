@@ -1,0 +1,54 @@
+name: sim
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  smoke:
+    name: SG13G2 device smoke, 45-point selftest, SOA faults
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      NGSPICE_VERSION: "47"
+      NGSPICE_SHA256: 894e649651f1838a14095e5a5439e7d3aa63e87ede14d283173fda4fcdef675f
+      PDK_ROOT: ${{ github.workspace }}/sim/_pdk
+      PDK: ihp-sg13g2
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/cache@v4
+        id: ngspice
+        with:
+          path: ${{ github.workspace }}/sim/_tools/ngspice
+          key: ngspice-${{ env.NGSPICE_VERSION }}-${{ env.NGSPICE_SHA256 }}-ubuntu-24.04
+      - name: Build pinned ngspice
+        if: steps.ngspice.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y bison flex
+          src="$(mktemp -d)"
+          curl -fsSL --retry 3 -o "$src/ngspice.tar.gz" \
+            "https://downloads.sourceforge.net/project/ngspice/ng-spice-rework/$NGSPICE_VERSION/ngspice-$NGSPICE_VERSION.tar.gz"
+          echo "$NGSPICE_SHA256  $src/ngspice.tar.gz" | sha256sum -c -
+          tar -xzf "$src/ngspice.tar.gz" -C "$src"
+          cd "$src/ngspice-$NGSPICE_VERSION"
+          ./configure --prefix="$GITHUB_WORKSPACE/sim/_tools/ngspice" \
+            --enable-osdi --with-x=no --with-readline=no --disable-debug
+          make -j2
+          make install
+      - run: echo "$GITHUB_WORKSPACE/sim/_tools/ngspice/bin" >> "$GITHUB_PATH"
+      - name: Fetch pinned PDK and build OSDI models
+        run: |
+          python3 sim/tools/fetch_pdk.py "$PDK_ROOT"
+          python3 sim/tools/build_osdi.py
+          python3 sim/tools/build_osdi.py --check
+      - name: SOA and model-integrity fault tests
+        run: python3 -m unittest sim.tests.test_soa sim.tests.test_models -v
+      - name: 45-point corner selftest
+        run: python3 -m sim.harness.cli selftest sim/device-smoke --jobs 2
+      - name: Ordinary run (not committed from CI)
+        run: python3 -m sim.harness.cli run sim/device-smoke --jobs 2 --no-write

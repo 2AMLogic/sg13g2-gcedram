@@ -53,11 +53,13 @@ from __future__ import annotations
 import argparse
 import datetime as _dt
 import difflib
+import re
 import sys
 import tempfile
 from pathlib import Path
 
 from . import HARNESS_VERSION
+from . import integrity as integrity_mod
 from . import toolchain as toolchain_mod
 from .corners import (
     Corner,
@@ -262,7 +264,14 @@ def _toolchain_preflight(
               "drift below.", file=sys.stderr)
         for drift in drifts:
             print(f"  - {drift}", file=sys.stderr)
-    return ngspice, toolchain_mod.summary(drifts, pins, allowed=allow_drift)
+    try:  # never bypassable: wrong/unloadable models give meaningless numbers
+        identity = integrity_mod.verify(pdk, ngspice)
+    except integrity_mod.IntegrityError as exc:
+        print(f"error: {exc}\nNothing was simulated.", file=sys.stderr)
+        return 3
+    summary = toolchain_mod.summary(drifts, pins, allowed=allow_drift)
+    summary["identity"] = identity
+    return ngspice, summary
 
 
 def cmd_run(args: argparse.Namespace) -> int:
@@ -469,6 +478,28 @@ def _grid_incomplete(results, points, measure_names) -> str | None:
     return None
 
 
+#: Independent statement of the SG13G2 corner -> library section mapping,
+#: checked against the decks actually simulated (not against corners.CORNERS).
+SECTION_MAP = {"tt": "mos_tt", "ff": "mos_ff", "ss": "mos_ss", "fs": "mos_fs", "sf": "mos_sf"}
+MODEL_LIB_NAMES = ("cornerMOSlv.lib", "cornerMOShv.lib")
+
+
+def _section_mapping_problem(pdk, points, workdir: Path, sabotaged: bool) -> str | None:
+    """Why the composed decks do not load the expected LV/HV sections, or None."""
+    if len(pdk.model_libs) != len(MODEL_LIB_NAMES):
+        return "does not load both LV and HV model libraries"
+    for point in points:
+        section = "mos_tt" if sabotaged else SECTION_MAP.get(point.corner.name)
+        deck = (workdir / f"{point.corner_id}.spice").read_text()
+        found = [
+            (Path(path).name, name)
+            for path, name in re.findall(r'^\.lib "([^"]+)" (\S+)$', deck, re.M)
+        ]
+        if found != [(lib, section) for lib in MODEL_LIB_NAMES]:
+            return f"deck {point.corner_id} loads {found}, expected section {section}"
+    return None
+
+
 def cmd_selftest(args: argparse.Namespace) -> int:
     """Negative-control self-test: sabotaged corners must fail sensitivity."""
     try:
@@ -505,6 +536,13 @@ def cmd_selftest(args: argparse.Namespace) -> int:
 
     normal_points = build_grid(normal, temperatures, supplies)
     sabotaged_points = build_grid(sabotaged, temperatures, supplies)
+    # Without an explicit narrower selection the selftest covers the whole
+    # mandated matrix.
+    matrix = matrix_conformance(tb, normal_points)
+    if args.corners is None and not matrix["full"]:
+        print("FAIL: selftest grid is not the full mandated PVT matrix ("
+              + "; ".join(matrix["missing"]) + ")", file=sys.stderr)
+        return 1
 
     # One exclusive workspace per invocation, with the two grids as children,
     # so concurrent selftests never share a deck.
@@ -529,6 +567,20 @@ def cmd_selftest(args: argparse.Namespace) -> int:
             print(f"FAIL: {label} grid incomplete or failed — {problem}; "
                   f"diagnostics kept in {workdir}", file=sys.stderr)
             return 1
+    for label, points, sabotaged_run in (
+        ("normal", normal_points, False), ("sabotaged", sabotaged_points, True),
+    ):
+        problem = _section_mapping_problem(pdk, points, workdir / label, sabotaged_run)
+        if problem:
+            print(f"FAIL: {label} grid {problem}", file=sys.stderr)
+            return 1
+        print(f"{label} grid: {len({p.corner_id for p in points})} unique points ok, "
+              "LV/HV model sections verified in every deck, no SOA violations")
+    analysis = analyze_results(tb, normal_points, normal_results)
+    if analysis["failures"]:
+        for failure in analysis["failures"]:
+            print(f"FAIL: {describe_failure(failure)}", file=sys.stderr)
+        return 1
     normal_sensitivity = axis_sensitivity(normal_results, measure_names)
     sabotaged_sensitivity = axis_sensitivity(sabotaged_results, measure_names)
 
@@ -550,6 +602,14 @@ def cmd_selftest(args: argparse.Namespace) -> int:
     ):
         print("FAIL: sabotaged grid has no measurable process comparison "
               "(fewer than two process levels or no defined spread)", file=sys.stderr)
+        return 1
+    frozen = [
+        name for name in tb.process_sensitive
+        if not (normal_sensitivity.get(name) or {}).get("process", {}).get("max_pct")
+    ]
+    if frozen:
+        print("FAIL: declared process-sensitive measurement(s) did not move with the "
+              f"process corner: {', '.join(frozen)}", file=sys.stderr)
         return 1
     if not process_moved_normally:
         print("FAIL: process corner had no measurable effect even without sabotage — "

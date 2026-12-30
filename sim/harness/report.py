@@ -54,6 +54,7 @@ from collections import defaultdict
 from pathlib import Path
 
 from . import HARNESS_VERSION, UPSTREAM_PATTERN
+from . import soa as soa_mod
 from .corners import DEFAULT_SUPPLY_TOLERANCE, DEFAULT_TEMPERATURES_C
 from .evidence import BaseExtensions
 from .pdk import Pdk
@@ -994,6 +995,15 @@ def render_markdown(record: dict) -> str:
         lines.append("**FAIL**")
         for failure in failures:
             lines.append(f"- {describe_failure(failure)}")
+
+    stressed = [p["soa"] for p in record.get("points", []) if p.get("soa")]
+    if stressed:
+        lines += ["", "## Terminal SOA"] + soa_mod.summary_lines(stressed)
+
+    identity = ((record.get("environment") or {}).get("toolchain") or {}).get("identity")
+    if identity:
+        lines += ["", "## Model and tool identity", "```json",
+                  json.dumps(identity, indent=2), "```"]
 
     if record.get("evidence_dir"):
         lines += ["", "## Raw evidence"]

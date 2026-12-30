@@ -34,7 +34,7 @@ Design stage: spec
 **Just opened, specification phase.** Nothing is designed yet, nothing has been
 taped out, and nothing has been measured.
 
-**What does not exist yet:** no SG13G2 bitcell leakage/retention study, no bitcell schematic or layout, no sense/refresh periphery, and no array GDS. `sim/harness/` has not run IHP SG13G2 models yet (issue #2).
+**What does not exist yet:** no SG13G2 bitcell leakage/retention study, no bitcell schematic or layout, no sense/refresh periphery, and no array GDS. `sim/` has only a device-level SG13G2 smoke experiment (`sim/device-smoke/`), which is not a retention result.
 
 **Not being built yet, and what it waits on:**
 

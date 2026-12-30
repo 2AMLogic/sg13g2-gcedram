@@ -31,6 +31,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from collections.abc import Callable
 
+from . import soa as soa_mod
 from .corners import PvtPoint, check_unique_artifact_ids
 from .pdk import Pdk
 from .testbench import (
@@ -49,7 +50,9 @@ _MEAS_RE = re.compile(r"^\s*m_(\w+)\s*=\s*([-+]?[0-9.]+(?:[eE][-+]?[0-9]+)?)\s*$
 # matched. `: no such command available` is what `-b` prints (still exiting 0)
 # when the control block has an unknown command, i.e. the analysis never ran.
 _ERROR_RE = re.compile(
-    r"^\s*(?:Error|ERROR|Fatal|fatal error|doAnalyses:|.*: no such command available)",
+    r"^\s*(?:Error|ERROR|Fatal|fatal error|doAnalyses:|Unknown model type|"
+    r".*couldn't be loaded|.*[Uu]nable to find definition|"
+    r".*: no such command available)",
     re.MULTILINE,
 )
 
@@ -143,8 +146,8 @@ def compose_deck(
     lines += ["", f"* ---- {pdk.name} models -----------------------------------------------"]
     if pdk.design_include is not None:
         lines.append(f'.include "{absolute_path(pdk.design_include)}"')
-    for section in point.corner.sections:
-        lines.append(f'.lib "{absolute_path(pdk.model_lib)}" {section}')
+    for model_lib, section in zip(pdk.model_libs, point.corner.sections, strict=True):
+        lines.append(f'.lib "{absolute_path(model_lib)}" {section}')
 
     if extra_subckts is not None:
         lines += ["", *extra_subckts(pdk)]
@@ -168,7 +171,19 @@ def compose_deck(
     ]
     if num_threads:
         lines.append(f"set num_threads={num_threads}")
-    lines += [f"  {analysis}" for analysis in tb.analyses]
+    lines += [f"  pre_osdi {absolute_path(lib)}" for lib in pdk.osdi_libs]
+    # Terminal SOA: every MOS terminal node is dumped right after each
+    # waveform analysis, so every solved point / timestep is checked.
+    devices = soa_mod.find_devices(tb.captured_netlist().decode("utf-8"))
+    nodes = soa_mod.probe_nodes(devices)
+    if devices:
+        soa_mod.check_analyses(tb.analyses)
+        lines += ["  set wr_singlescale", "  set wr_vecnames"]
+    for index, analysis in enumerate(tb.analyses):
+        lines.append(f"  {analysis}")
+        if nodes and soa_mod.is_waveform(analysis):
+            vectors = " ".join(f"v({n})" for n in nodes)
+            lines.append(f"  wrdata {soa_mod.data_name(point.corner_id, index)} {vectors}")
     for name, expr in tb.measure.items():
         lines.append(f"  let m_{name} = {expr}")
     for name in tb.measure:
@@ -187,6 +202,7 @@ class PointResult:
     deck: str = ""
     log: str = ""
     message: str = ""
+    soa: dict | None = None
     #: Absolute locations of the files named by ``deck`` / ``log`` (which stay
     #: bare basenames for backward compatibility). Not serialised as-is;
     #: :meth:`as_dict` turns them into ``base``-relative references.
@@ -222,6 +238,8 @@ class PointResult:
             record["missing_measurements"] = self.missing
         if self.message:
             record["message"] = self.message
+        if self.soa is not None:
+            record["soa"] = self.soa
         return record
 
 
@@ -288,6 +306,15 @@ def run_point(
         "deck_path": kept_deck, "log_path": log_path,
     }
 
+    devices = soa_mod.find_devices(tb.captured_netlist().decode("utf-8"))
+    dumps = [
+        (workdir / soa_mod.data_name(point.corner_id, i), analysis)
+        for i, analysis in enumerate(tb.analyses)
+        if devices and soa_mod.is_waveform(analysis)
+    ]
+    for path, _ in dumps:
+        path.unlink(missing_ok=True)  # never judge a stale dump
+
     started = time.monotonic()
     try:
         proc = subprocess.run(
@@ -334,7 +361,14 @@ def run_point(
     # is never a result. Kept in `measurements` (and the raw log) for debugging.
     nonfinite = [n for n, v in measurements.items() if not math.isfinite(v)]
 
-    if missing or bad_exit or first_error or nonfinite:
+    stress = None
+    if devices:
+        stress = soa_mod.evaluate_dumps(devices, dumps)
+        for path, _ in dumps:
+            if log_dir != workdir and path.is_file():
+                shutil.copyfile(path, log_dir / path.name)
+
+    if missing or bad_exit or first_error or nonfinite or (stress and not stress["ok"]):
         # Raw log and any parsed measurements stay available for debugging,
         # but the point is never "ok": complete measurements do not excuse a
         # failed process or a fatal diagnostic.
@@ -346,17 +380,22 @@ def run_point(
             message = f"ngspice exit {returncode}"
             if missing:
                 message += ", measurements missing: " + ", ".join(missing)
-        else:
+        elif missing:
             message = f"ngspice exit {returncode}, no measurements parsed"
+        else:
+            message = ""
         if nonfinite and not (first_error or bad_exit):
             message = "nonfinite measurement(s): " + ", ".join(
                 f"{n}={measurements[n]!r}" for n in nonfinite
             )
         elif nonfinite:
             message += "; nonfinite measurement(s): " + ", ".join(nonfinite)
+        if stress and not stress["ok"]:
+            message = "; ".join(filter(None, [message, soa_mod.describe(stress)]))
         return PointResult(
             point=point,
             status="failed",
+            soa=stress,
             measurements=measurements,
             missing=missing,
             seconds=elapsed,
@@ -367,6 +406,7 @@ def run_point(
     return PointResult(
         point=point,
         status="ok",
+        soa=stress,
         measurements=measurements,
         seconds=elapsed,
         **refs,

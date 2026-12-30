@@ -15,6 +15,10 @@ sim/*/_selftest/
 flow/build/
 # local klt install, created by the setup script
 .venv/
+# locally built OSDI binaries, their compiler, and a fetched PDK
+sim/_osdi/
+sim/_tools/
+sim/_pdk/
 # this machine's PDK location (sim/pdk.py)
 sim/pdk.local.json
 # >>> loom-managed (do not edit) >>>
