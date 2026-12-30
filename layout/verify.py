@@ -35,6 +35,7 @@ PDK_ROOT = Path(os.environ.get("PDK_ROOT") or Path.home() / "share" / "pdk").exp
 PDK = PDK_ROOT / "ihp-sg13g2"
 DRC_DIR = PDK / "libs.tech" / "klayout" / "tech" / "drc"
 MAGIC_DIR = PDK / "libs.tech" / "magic"
+MAGIC_EXTRACT_TECH = "ihp-sg13g2-extract.tech"
 NATIVE = {"main": "ihp-sg13g2.drc", "maximal": "rule_decks/sg13g2_maximal.drc"}
 # 6T SRAM references, um^2/bit (sources in issue #7; issue #1 picks the binding one)
 SRAM_6T = {"foundry_RM_IHPSG13": 3.50, "sg13g2_sram_drawn": 10.346}
@@ -47,15 +48,19 @@ LIMITATIONS = [
     "the full-tile omitted overlap in um^2 under unmodelled_overlap_by_layer_pair, where 0/2 "
     "means Metal1/Metal3.",
     "klt same-layer lateral coupling depends on polygon order and can drop one side "
-    "(2AMLogic/klayout-tools#12311). Treat its values as lower bounds: the 2T 4x4 and 6x6 arrays "
-    "disagree on RWL for otherwise identical bits (0.0402 vs 0.0213 fF).",
+    "(2AMLogic/klayout-tools#12311). The LV 2T 4x4 and 6x6 arrays disagree on RWL for otherwise "
+    "identical bits (0.0402 vs 0.0213 fF). The extractor also adds lateral coupling while retaining "
+    "substrate fringe and omits fringe shielding. The values are partial estimates with unknown "
+    "error direction relative to silicon.",
     "magic (PDK ihp-sg13g2-extract.tech, default nominal style) adds GatPoly area, fringe, sidewall "
-    "and overlap terms. It was not calibrated against a field solver or silicon.",
+    "and overlap terms. It has no calibration against a field solver or silicon.",
     "Neither extractor computes contact (Cont) fringe or coupling, including the storage node's two "
-    "contacts to nearby gates and contacts. Totals are therefore likely low by an unquantified amount.",
-    "FET gate, gate-overlap (including WWL to storage node through the write FET) and junction "
-    "capacitance are not in these numbers; they belong to the device model. Poly-to-diffusion fringe "
-    "next to a gate may overlap the model's terms, so check before adding both.",
+    "contacts to nearby gates and contacts.",
+    "The stock Magic substrate term includes the FET gate-area contribution shown in the table. "
+    "To remove this contribution when combining Magic parasitics with PSP, use the control substrate "
+    "value (stock substrate minus the measured contribution). PSP supplies the bias-dependent "
+    "intrinsic gate, gate-overlap and junction capacitance. "
+    "Poly-to-diffusion fringe near a gate may also overlap device-model terms.",
     "Nominal process only: no capacitance corners, temperature or mismatch.",
     "PDK DRC: main and maximal decks on the extraction tiles. Density and antenna tables were not run.",
     "The area layouts include substrate ties and line terminations. Wordline straps, routing "
@@ -144,7 +149,10 @@ def lvs_request(gds: str, top: str, ref) -> str:
     return json.dumps({
         "layout": {"file": gds, "deck": "sg13g2", "top": top},
         "reference": {"netlist": str(ref), "top": top, "form": "subckt-call", "deck": "sg13g2"},
-        "options": {"compare_mos_flavour": True},  # off by default: HV would match LV
+        "options": {
+            "compare_mos_flavour": True,  # off by default: HV would match LV
+            "strict_top_level_pin_count": True,  # reject a missing external terminal
+        },
     })
 
 
@@ -153,12 +161,13 @@ def lvs(gds: str, top: str, cell, rec: Path, scratch: Path) -> str:
     r = klt_json(["lvs", lvs_request(gds, top, ref)], rec / f"{top}.lvs.json")
     if r["status"] != "match" or r["error_count"]:
         fail(f"LVS on {top}: {r['status']} {r['category_counts']}")
-    # negative controls: wrong write-FET flavour, and one rewired write gate
+    # Keep WBL1 on the instances so the port control only changes external access.
     text = (ROOT / ref).read_text()
     flavour = ("sg13_hv_nmos", "sg13_lv_nmos") if cell.hv_write else ("sg13_lv_nmos", "sg13_hv_nmos")
     controls = {
         "flavour": text.replace(flavour[0], flavour[1], 1),
         "wiring": text.replace("XMW1_1 WBL1 WWL1", "XMW1_1 WBL1 WWL2", 1),
+        "missing-port": re.sub(r"(?m)^(\.subckt [^\n]*?) WBL1(?= |$)", r"\1", text, count=1),
     }
     for kind, bad in controls.items():
         if bad == text:
@@ -168,7 +177,9 @@ def lvs(gds: str, top: str, cell, rec: Path, scratch: Path) -> str:
         r = json.loads(run([KLT, "lvs", lvs_request(gds, top, path), "--format", "json"], ok=(3,)))
         if r["status"] != "mismatch":
             fail(f"LVS negative control {kind} on {top} did not mismatch")
-    return "match (flavour and wiring negative controls mismatch)"
+        if kind == "missing-port" and not r["category_counts"].get("pin.count"):
+            fail(f"LVS missing-port control on {top} did not report a pin-count mismatch")
+    return "match (flavour, wiring and missing-port negative controls mismatch)"
 
 
 # ---------------------------------------------------------------- extraction
@@ -218,8 +229,29 @@ def extract_klt(gds: str, top: str, cell, bits, rec: Path, scratch: Path):
     return out, command, par["lateral_coupling"], par["unmodelled_overlap_by_layer_pair"]
 
 
-def extract_magic(gds: Path, top: str, cell, bits, rec: Path, scratch: Path):
-    work = scratch / f"magic-{top}"
+def magic_gate_area_control(scratch: Path) -> tuple[Path, float]:
+    """Copy the Magic deck and exclude FETs from the nominal poly area rule only."""
+    deck = (MAGIC_DIR / MAGIC_EXTRACT_TECH).read_text()
+    nominal = re.search(r"^variants \(\)\n# Nominal capacitances\n.*?(?=^variants )", deck, re.M | re.S)
+    if nominal is None:
+        fail(f"cannot locate the nominal capacitance section in {MAGIC_EXTRACT_TECH}")
+    rules = list(re.finditer(
+        r"^[ \t]*defaultareacap[ \t]+(allpoly)[ \t]+active[ \t]+(\d+(?:\.\d+)?)[ \t]*$",
+        nominal[0], re.M,
+    ))
+    if len(rules) != 1:
+        fail(f"expected one nominal allpoly area rule in {MAGIC_EXTRACT_TECH}, found {len(rules)}")
+    rule = rules[0]
+    start, end = (nominal.start() + offset for offset in rule.span(1))
+    control = scratch / "magic-gate-area-control-tech"
+    shutil.copytree(MAGIC_DIR, control)
+    (control / MAGIC_EXTRACT_TECH).write_text(deck[:start] + "allpolynonfet" + deck[end:])
+    return control / "ihp-sg13g2.magicrc", float(rule[2])
+
+
+def extract_magic(gds: Path, top: str, cell, bits, rec: Path | None, scratch: Path, *,
+                  rc: Path | None = None, suffix: str = ""):
+    work = scratch / f"magic-{top}{suffix}"
     work.mkdir()
     # magic reads poly pin text on GatPoly.pin (5/2), not GatPoly.label (5/1)
     ly = kdb.Layout()
@@ -232,7 +264,7 @@ def extract_magic(gds: Path, top: str, cell, bits, rec: Path, scratch: Path):
     (work / "ext.tcl").write_text(
         f"gds readonly true\ngds rescale false\ngds read in.gds\nload {top}\n"
         "select top cell\nextract all\nquit -noprompt\n")
-    rc = MAGIC_DIR / "ihp-sg13g2.magicrc"
+    rc = rc or MAGIC_DIR / "ihp-sg13g2.magicrc"
     run(["magic", "-dnull", "-noconsole", "-rcfile", rc, "ext.tcl"], cwd=work,
         env={**os.environ, "PDK_ROOT": str(PDK_ROOT)}, stdin=subprocess.DEVNULL, timeout=600)
     ext = (work / f"{top}.ext").read_text()
@@ -260,8 +292,24 @@ def extract_magic(gds: Path, top: str, cell, bits, rec: Path, scratch: Path):
         sn = f"SN{i}_{j}"
         out[f"{i},{j}"] = summarise(cell, i, j, ground[alias.get(sn, sn)], pairs.get(sn, {}))
     if rec:
-        (rec / f"{top}.magic.ext").write_text(scrub(ext))
+        (rec / f"{top}.magic{suffix}.ext").write_text(scrub(ext))
     return out
+
+
+def magic_gate_area_delta(stock: dict, control: dict, top: str, expected_ff: float) -> dict:
+    """Measure the substrate term removed by the one-rule control."""
+    per_bit = {}
+    for bit, original in stock.items():
+        changed = control[bit]
+        if any(changed[key] != val for key, val in original.items() if key not in ("to_substrate", "total")):
+            fail(f"Magic gate-area control changed coupling on {top} SN{bit.replace(',', '_')}")
+        delta = round(original["to_substrate"] - changed["to_substrate"], 6)
+        # Magic prints ground capacitance in aF, which is rounded again in the bit summary.
+        if abs(delta - expected_ff) > 0.000002:
+            fail(f"Magic gate-area control on {top} SN{bit.replace(',', '_')}: "
+                 f"expected about {expected_ff:.6f} fF, measured {delta:.6f} fF")
+        per_bit[bit] = delta
+    return {"interior_bits": per_bit, "mean": round(sum(per_bit.values()) / len(per_bit), 6)}
 
 
 def interior(rows: int, cols: int):
@@ -345,7 +393,7 @@ def tap_negative_control(rec: Path, scratch: Path, bad: Path) -> int:
 # -------------------------------------------------------------------- record
 
 
-def table(results: dict, tap_control_violations: int) -> str:
+def table(results: dict, tap_control_violations: int, poly_area_density: float) -> str:
     refs = list(SRAM_6T)
     out = ["# Bitcell tile record", "", "## Area", "",
            f"Per bit from the repeating pitch. Ratios are against {refs[0]} "
@@ -369,7 +417,8 @@ def table(results: dict, tap_control_violations: int) -> str:
             "means the extractor emitted no pair for one or more of the bits (JSON `null`). "
             "The WBL entries marked **partial** include Metal1 lateral coupling and omit "
             "Metal1/Metal3 overlap. Totals and neighbour sums include the terms each extractor reported. "
-            "`magic` includes GatPoly. Contact fringe and FET gate/junction capacitance are excluded.", ""]
+            "The stock Magic measurement includes GatPoly. Its gate-area row shows the contribution "
+            "already included in `to_substrate` and `total`.", ""]
     cols = [(n, t) for n in results for t in ("klt", "magic")]
     out.append("| Component | " + " | ".join(f"{n} {t}" for n, t in cols) + " |")
     out.append("|---" * (len(cols) + 1) + "|")
@@ -386,6 +435,15 @@ def table(results: dict, tap_control_violations: int) -> str:
                 suffix = f" ({results[name][tool]['wbl_coverage']})" if tool == "klt" and k == "WBL" else ""
                 vals.append(f"{averages[k]:.4f}{suffix}")
         out.append(f"| {k} | " + " | ".join(vals) + " |")
+    gate_area = [f"{results[n][t]['fet_gate_area_to_substrate_ff']['mean']:.6f}" if t == "magic"
+                 else "-" for n, t in cols]
+    out.append("| FET gate area included in substrate | " + " | ".join(gate_area) + " |")
+    out += ["",
+            "The FET gate-area row is the stock-minus-control substrate capacitance. "
+            "The control uses the same GDS and a scratch copy of the Magic deck with the nominal "
+            "`defaultareacap` selector changed from `allpoly` to `allpolynonfet`. The drop agrees with "
+            f"the {gen.W_DEV:.2f} × {gen.L_LV:.2f} µm² storage-node gate footprint multiplied by "
+            f"{poly_area_density:g} aF/µm². The stock and control `.ext` files are included."]
     out += ["", "## Periodicity", "",
             "Largest difference (fF) among components reported for every interior bit of both "
             "the 4x4 tile and a 6x6 array from the same generator.", ""]
@@ -405,7 +463,8 @@ def table(results: dict, tap_control_violations: int) -> str:
     out += ["", "## Signoff", "",
             "Curated `klt drc` and PDK main and maximal decks passed on every 4x4 tile without "
             "waivers. GDS geometry checks found no `SRAM` drawing polygons on layer 25/0. "
-            "`klt lvs` matched with `compare_mos_flavour` enabled."]
+            "`klt lvs` matched with `compare_mos_flavour` and `strict_top_level_pin_count` enabled. "
+            "The wrong-flavour, rewired-gate and missing-WBL1-port references each failed LVS."]
     return "\n".join(out) + "\n"
 
 
@@ -414,7 +473,7 @@ def main() -> None:
     pin = json.loads((ROOT / "sim" / "pdk.json").read_text())["release_tag"].lstrip("v")
     version_file = PDK / ".fetched-version"
     required = [version_file, *(DRC_DIR / deck for deck in NATIVE.values()),
-                MAGIC_DIR / "ihp-sg13g2.magicrc", MAGIC_DIR / "ihp-sg13g2-extract.tech"]
+                MAGIC_DIR / "ihp-sg13g2.magicrc", MAGIC_DIR / MAGIC_EXTRACT_TECH]
     missing = [str(path.relative_to(PDK)) for path in required if not path.is_file()]
     if missing:
         fail(f"layout PDK files missing at {PDK}: {', '.join(missing)}. "
@@ -439,6 +498,9 @@ def main() -> None:
         bad = scratch / "bad.gds"
         bad_fixture(bad)
         tap_control_violations = tap_negative_control(rec, scratch, bad)
+        magic_control_rc, poly_area_density = magic_gate_area_control(scratch)
+        gate_area_um2 = round(gen.W_DEV * gen.L_LV, 6)
+        expected_gate_area_ff = gate_area_um2 * poly_area_density / 1000
         results = {}
         for name, cell in gen.CELLS.items():
             top = gen.cell_name(cell, 4, 4)
@@ -463,6 +525,9 @@ def main() -> None:
             k6, _, _, _ = extract_klt(str(gds6), top6, cell, interior(6, 6), None, scratch)
             m4 = extract_magic(ROOT / gds, top, cell, interior(4, 4), rec, scratch)
             m6 = extract_magic(gds6, top6, cell, interior(6, 6), None, scratch)
+            m4_control = extract_magic(ROOT / gds, top, cell, interior(4, 4), rec, scratch,
+                                       rc=magic_control_rc, suffix="-no-fet-gate-area")
+            gate_area_delta = magic_gate_area_delta(m4, m4_control, top, expected_gate_area_ff)
             klt_mean = mean(k4)
             res["klt"] = {"command": command, "lateral_coupling": lateral,
                           "interior_bits_ff": k4, "mean": klt_mean,
@@ -470,6 +535,7 @@ def main() -> None:
                           "unmodelled_overlap_by_layer_pair": omitted,
                           "spread_4x4_vs_6x6_ff": spread(k4, k6)}
             res["magic"] = {"interior_bits_ff": m4, "mean": mean(m4),
+                            "fet_gate_area_to_substrate_ff": gate_area_delta,
                             "spread_4x4_vs_6x6_ff": spread(m4, m6)}
             results[name] = res
 
@@ -486,13 +552,21 @@ def main() -> None:
             "sram_6t_reference_um2": SRAM_6T,
             "waivers": [],
             "limitations": LIMITATIONS,
+            "magic_gate_area_control": {
+                "rule": "defaultareacap",
+                "stock_selector": "allpoly",
+                "control_selector": "allpolynonfet",
+                "area_density_af_per_um2": poly_area_density,
+                "storage_node_gate_area_um2": gate_area_um2,
+            },
             "sram_marker_layer_used": False,  # checked on every tile and area GDS
             "unsplit_hv_control_lu_b_violations": tap_control_violations,
             "candidates": results,
         }
         (rec / "record.json").write_text(json.dumps(record, indent=2) + "\n")
         head = f"Commit {sha}, {stamp} UTC. " + "; ".join(f"{k}: {v}" for k, v in record["versions"].items())
-        (rec / "summary.md").write_text(table(results, tap_control_violations).replace("\n\n", f"\n\n{head}\n\n", 1))
+        summary = table(results, tap_control_violations, poly_area_density)
+        (rec / "summary.md").write_text(summary.replace("\n\n", f"\n\n{head}\n\n", 1))
         final.parent.mkdir(exist_ok=True)
         shutil.copytree(rec, final)
     print((final / "summary.md").read_text())
