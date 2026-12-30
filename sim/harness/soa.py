@@ -31,7 +31,6 @@ from pathlib import Path
 LIMITS_V = {"lv": 1.65, "hv": 3.3}
 TERMINALS = "dgsb"
 PAIRS = ("gs", "gd", "ds", "gb", "db", "sb")
-GROUND = ("0", "gnd")
 #: Floating-point allowance so a value exactly at a limit passes.
 _TOLERANCE_V = 1e-9
 
