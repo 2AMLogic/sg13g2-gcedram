@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """Fetch the PDK release pinned in sim/pdk.json into <dest>/ihp-sg13g2.
 
-Usage: python3 sim/tools/fetch_pdk.py <dest-root>; then export PDK_ROOT=<dest-root>.
-Only the ngspice models, Verilog-A sources and process documents are
-extracted. The archive is verified against the pinned sha256 first.
+The default install includes ngspice models, Verilog-A and process documents.
+Pass --layout to also install the KLayout and Magic technology trees.
+The release archive is checked against the pinned SHA-256 before extraction.
 """
 
 from __future__ import annotations
 
+import argparse
 import hashlib
 import json
 import sys
@@ -17,14 +18,17 @@ from pathlib import Path
 
 SIM = Path(__file__).resolve().parents[1]
 KEEP = ("libs.tech/ngspice/", "libs.tech/verilog-a/", "libs.doc/doc/")
+LAYOUT_KEEP = ("libs.tech/klayout/", "libs.tech/magic/")
 
 
 def main(argv: list[str]) -> int:
-    if len(argv) != 1:
-        print(__doc__, file=sys.stderr)
-        return 2
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("dest_root", type=Path)
+    parser.add_argument("--layout", action="store_true", help="include KLayout and Magic files")
+    args = parser.parse_args(argv)
+    keep = KEEP + LAYOUT_KEEP if args.layout else KEEP
     pin = json.loads((SIM / "pdk.json").read_text())
-    dest = Path(argv[0]).resolve()
+    dest = args.dest_root.resolve()
     target = dest / pin["default_variant"]
     if target.exists():
         print(f"error: {target} already exists; choose a new directory", file=sys.stderr)
@@ -46,7 +50,7 @@ def main(argv: list[str]) -> int:
             parts = member.name.split("/", 2)
             if len(parts) < 3 or parts[1] != pin["default_variant"]:
                 continue
-            if not (member.isfile() and parts[2].startswith(KEEP)):
+            if not (member.isfile() and parts[2].startswith(keep)):
                 continue
             member.name = f"{parts[1]}/{parts[2]}"
             tar.extract(member, dest, filter="data")

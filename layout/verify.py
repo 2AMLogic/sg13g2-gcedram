@@ -31,16 +31,21 @@ import generate as gen  # noqa: E402
 import toolchain_pin  # noqa: E402
 
 KLT = os.environ.get("KLT", "klt")
-PDK_ROOT = Path(os.environ.get("PDK_ROOT") or Path.home() / "share" / "pdk")
+PDK_ROOT = Path(os.environ.get("PDK_ROOT") or Path.home() / "share" / "pdk").expanduser().resolve()
 PDK = PDK_ROOT / "ihp-sg13g2"
 DRC_DIR = PDK / "libs.tech" / "klayout" / "tech" / "drc"
+MAGIC_DIR = PDK / "libs.tech" / "magic"
 NATIVE = {"main": "ihp-sg13g2.drc", "maximal": "rule_decks/sg13g2_maximal.drc"}
 # 6T SRAM references, um^2/bit (sources in issue #7; issue #1 picks the binding one)
 SRAM_6T = {"foundry_RM_IHPSG13": 3.50, "sg13g2_sram_drawn": 10.346}
 # Carried into every record. Re-read these when the pin or the PDK changes.
 LIMITATIONS = [
     "klt (pinned sg13g2 deck) has no GatPoly, diffusion or contact capacitance, so its WWL and 3T "
-    "RWL coupling is absent rather than zero (2AMLogic/klayout-tools#12312).",
+    "RWL coupling is unreported (2AMLogic/klayout-tools#12312).",
+    "klt omits nonadjacent Metal1/Metal3 overlap for all three tiles. Reported SN–WBL values "
+    "cover only the deck's modeled terms (same-layer Metal1 in these tiles). The JSON includes "
+    "the full-tile omitted overlap in um^2 under unmodelled_overlap_by_layer_pair, where 0/2 "
+    "means Metal1/Metal3.",
     "klt same-layer lateral coupling depends on polygon order and can drop one side "
     "(2AMLogic/klayout-tools#12311). Treat its values as lower bounds: the 2T 4x4 and 6x6 arrays "
     "disagree on RWL for otherwise identical bits (0.0402 vs 0.0213 fF).",
@@ -52,12 +57,13 @@ LIMITATIONS = [
     "capacitance are not in these numbers; they belong to the device model. Poly-to-diffusion fringe "
     "next to a gate may overlap the model's terms, so check before adding both.",
     "Nominal process only: no capacitance corners, temperature or mismatch.",
-    "PDK DRC: main and maximal decks. Density and antenna tables were not run (tile-level layout).",
-    "The tile has unstrapped GatPoly wordlines and one tie column. An array needs ties at most "
-    "40 um apart (LU.b) and may need metal wordline straps; neither cost is in the area figures "
-    "beyond the edge columns.",
+    "PDK DRC: main and maximal decks on the extraction tiles. Density and antenna tables were not run.",
+    "The area layouts include substrate ties and line terminations. Wordline straps, routing "
+    "between banks and periphery are excluded.",
 ]
-SUBARRAY = 32  # rows = columns assumed for edge overhead; LU.b allows < 40 um
+SUBARRAY = 32
+HV_BANK_COLS = 16    # LU.b: a 32-column HV bank exceeds the 20 um active-to-tap limit.
+HV_BANK_GAP_UM = 1.0  # clear space between the independently terminated HV banks' bounding boxes
 
 
 def fail(msg: str):
@@ -102,6 +108,23 @@ def bad_fixture(path: Path) -> None:
     gen.write_gds(ly, path)
 
 
+def require_no_sram_marker(gds: Path) -> None:
+    layout = kdb.Layout()
+    layout.read(str(gds))
+    layer = layout.find_layer(*gen.SRAM_MARKER)
+    if layer is not None and any(
+        not kdb.Region(top.begin_shapes_rec(layer)).is_empty() for top in layout.top_cells()
+    ):
+        fail(f"{gds.name} contains SRAM marker geometry on drawing layer 25/0")
+
+
+def native_drc(gds: str | Path, deck: str, out: Path, bad: Path, ok=(0,)) -> dict:
+    return klt_json(["drc", gds, "--engine", "klayout", "--deck-file", DRC_DIR / NATIVE[deck],
+                     "--pdk", "ihp-sg13g2", "--pdk-root", PDK_ROOT, "--deck-var", "threads=2",
+                     "--expect-rule-categories-file", f"layout/drc-categories/{deck}.txt",
+                     "--negative-control", bad, "--portable-paths"], out, ok=ok)
+
+
 def drc(gds: str, name: str, rec: Path, bad: Path) -> dict:
     out = {}
     r = klt_json(["drc", gds, "--deck", "sg13g2", "--portable-paths",
@@ -109,12 +132,8 @@ def drc(gds: str, name: str, rec: Path, bad: Path) -> dict:
     if r["status"] != "clean" or r["violation_count"]:
         fail(f"curated DRC on {name}: {r['status']} {r['rule_counts']}")
     out["curated"] = r["status"]
-    for deck, rel in NATIVE.items():
-        r = klt_json(["drc", gds, "--engine", "klayout", "--deck-file", DRC_DIR / rel,
-                      "--pdk", "ihp-sg13g2", "--pdk-root", PDK_ROOT, "--deck-var", "threads=2",
-                      "--expect-rule-categories-file", f"layout/drc-categories/{deck}.txt",
-                      "--negative-control", bad, "--portable-paths"],
-                     rec / f"{name}.drc-pdk-{deck}.json")
+    for deck in NATIVE:
+        r = native_drc(gds, deck, rec / f"{name}.drc-pdk-{deck}.json", bad)
         if r["status"] != "clean" or r["violation_count"]:
             fail(f"PDK {deck} DRC on {name}: {r['status']} {r['rule_counts']}")
         out[f"pdk_{deck}"] = r["status"]
@@ -162,18 +181,19 @@ def roles(cell, i: int, j: int) -> dict[str, str]:
     return r
 
 
-def summarise(cell, i, j, ground_ff: float, coupled: dict[str, float]) -> dict:
+def summarise(cell, i, j, ground_ff: float, coupled: dict[str, float], *,
+              missing_pair_ff: float | None = 0.0) -> dict:
     """Split one storage node's capacitance into own lines and everything else."""
     own = roles(cell, i, j)
     out = {"to_substrate": ground_ff}
     for role, net in own.items():
-        out[role] = coupled.get(net, 0.0)
+        out[role] = coupled.get(net, missing_pair_ff)
     others = {n: c for n, c in coupled.items() if n not in own.values()}
     for kind in ("WWL", "RWL", "WBL", "RBL", "SN"):
         out[f"neighbour_{kind}"] = sum(c for n, c in others.items() if n.startswith(kind))
     out["other"] = sum(c for n, c in others.items() if not re.match(r"(WWL|RWL|WBL|RBL|SN)\d", n))
     out["total"] = ground_ff + sum(coupled.values())
-    return {k: round(v, 6) for k, v in out.items()}
+    return {k: round(v, 6) if v is not None else None for k, v in out.items()}
 
 
 def extract_klt(gds: str, top: str, cell, bits, rec: Path, scratch: Path):
@@ -190,12 +210,12 @@ def extract_klt(gds: str, top: str, cell, bits, rec: Path, scratch: Path):
     for i, j in bits:
         n = nets[f"SN{i}_{j}"]
         coupled = {c["net"]: c["capacitance_ff"] for c in n["coupled"]}
-        out[f"{i},{j}"] = summarise(cell, i, j, n["capacitance_ff"], coupled)
+        out[f"{i},{j}"] = summarise(cell, i, j, n["capacitance_ff"], coupled, missing_pair_ff=None)
     if rec:
         (rec / f"{top}.klt-pex.spice").write_text(scrub(netlist.read_text()))
         (rec / f"{top}.klt-extract.json").write_text(scrub(text))
     command = "klt " + " ".join(["extract", gds, "--deck sg13g2 --parasitics --critical-net-all"])
-    return out, command, par["lateral_coupling"]
+    return out, command, par["lateral_coupling"], par["unmodelled_overlap_by_layer_pair"]
 
 
 def extract_magic(gds: Path, top: str, cell, bits, rec: Path, scratch: Path):
@@ -212,7 +232,7 @@ def extract_magic(gds: Path, top: str, cell, bits, rec: Path, scratch: Path):
     (work / "ext.tcl").write_text(
         f"gds readonly true\ngds rescale false\ngds read in.gds\nload {top}\n"
         "select top cell\nextract all\nquit -noprompt\n")
-    rc = PDK / "libs.tech" / "magic" / "ihp-sg13g2.magicrc"
+    rc = MAGIC_DIR / "ihp-sg13g2.magicrc"
     run(["magic", "-dnull", "-noconsole", "-rcfile", rc, "ext.tcl"], cwd=work,
         env={**os.environ, "PDK_ROOT": str(PDK_ROOT)}, stdin=subprocess.DEVNULL, timeout=600)
     ext = (work / f"{top}.ext").read_text()
@@ -249,50 +269,91 @@ def interior(rows: int, cols: int):
 
 
 def mean(bits: dict) -> dict:
-    keys = next(iter(bits.values()))
-    return {k: round(sum(b[k] for b in bits.values()) / len(bits), 6) for k in keys}
+    result = {}
+    for key in next(iter(bits.values())):
+        values = [b[key] for b in bits.values()]
+        result[key] = None if None in values else round(sum(values) / len(values), 6)
+    return result
 
 
 def spread(*groups) -> float:
-    """Largest max-min (fF) of any component across every listed bit."""
+    """Largest max-min (fF) of a component reported for every listed bit."""
     every = [b for g in groups for b in g.values()]
-    return round(max(max(b[k] for b in every) - min(b[k] for b in every) for k in every[0]), 6)
+    spreads = []
+    for key in every[0]:
+        values = [b[key] for b in every]
+        if None not in values:
+            spreads.append(max(values) - min(values))
+    return round(max(spreads), 6)
 
 
 # ---------------------------------------------------------------------- area
 
 
-def area(cell, gds: Path, top: str) -> dict:
-    ly = kdb.Layout()
-    ly.read(str(gds))
-    bb = ly.cell(top).dbbox()
-    w, h = cell.width, cell.height
-    edge_left = -bb.left                      # tie column, drawn on one side
-    edge_y = max(-bb.bottom, bb.top - 4 * h)  # bitline run-out / termination
-    bit = w * h
+def subarray_area(cell: gen.Cell, rec: Path, scratch: Path, bad: Path) -> dict:
     n = SUBARRAY
-    with_edges = (n * w + 2 * edge_left) * (n * h + 2 * edge_y) / n**2
+    cols = HV_BANK_COLS if cell.hv_write else n
+    banks = n // cols
+    layout = gen.build(cell, n, cols, right_tap=True)
+    top = layout.top_cell()
+    gap = HV_BANK_GAP_UM if banks > 1 else 0.0
+    if banks > 1:
+        bank = top
+        top = layout.create_cell(f"{cell.name}_tapped_{n}x{n}")
+        step = bank.bbox().width() + round(gap / layout.dbu)
+        for i in range(banks):
+            top.insert(kdb.CellInstArray(bank.cell_index(), kdb.Trans(i * step, 0)))
+    name = f"{cell.name}.area-{n}x{n}"
+    gds = scratch / f"{name}.gds"
+    gen.write_gds(layout, gds)
+    require_no_sram_marker(gds)
+    report = native_drc(gds, "main", rec / f"{name}.drc-pdk-main.json", bad)
+    if report["status"] != "clean" or report["violation_count"]:
+        fail(f"PDK main DRC on {name}: {report['status']} {report['rule_counts']}")
+    bounding_box = top.dbbox()
+    bit = cell.width * cell.height
+    with_edges = bounding_box.area() / n**2
     return {
-        "pitch_um": [w, h],
-        "area_per_bit_um2": round(bit, 4),
-        "ratio": {k: round(bit / v, 3) for k, v in SRAM_6T.items()},
-        "edge_left_um": round(edge_left, 3),
-        "edge_y_um": round(edge_y, 3),
+        "pitch_um": [cell.width, cell.height],
+        "area_per_bit_um2": bit,
+        "ratio": {k: bit / v for k, v in SRAM_6T.items()},
         f"area_per_bit_with_edges_{n}x{n}_um2": round(with_edges, 4),
-        "ratio_with_edges": {k: round(with_edges / v, 3) for k, v in SRAM_6T.items()},
+        "ratio_with_edges": {k: with_edges / v for k, v in SRAM_6T.items()},
+        "bank_count": banks,
+        "columns_per_bank": cols,
+        "tap_columns_per_bank": 2,
+        "gap_between_banks_um": gap,
+        "bbox_um": [round(bounding_box.width(), 3), round(bounding_box.height(), 3)],
+        "gds_sha256": hashlib.sha256(gds.read_bytes()).hexdigest(),
+        "drc_pdk_main": report["status"],
     }
+
+
+def tap_negative_control(rec: Path, scratch: Path, bad: Path) -> int:
+    """The unsplit HV array is too wide for edge taps alone."""
+    cell = gen.CELLS["gc2t_hv"]
+    layout = gen.build(cell, SUBARRAY, SUBARRAY, right_tap=True)
+    gds = scratch / "gc2t_hv.area-unsplit-negative-control.gds"
+    gen.write_gds(layout, gds)
+    report = native_drc(gds, "main", rec / gds.with_suffix(".drc-pdk-main.json").name, bad, ok=(3,))
+    violations = report["rule_counts"].get("LU.b", 0)
+    if not violations:
+        fail("unsplit HV area negative control did not trigger LU.b")
+    return violations
 
 
 # -------------------------------------------------------------------- record
 
 
-def table(results: dict) -> str:
+def table(results: dict, tap_control_violations: int) -> str:
     refs = list(SRAM_6T)
     out = ["# Bitcell tile record", "", "## Area", "",
            f"Per bit from the repeating pitch. Ratios are against {refs[0]} "
            f"({SRAM_6T[refs[0]]} um^2) and {refs[1]} ({SRAM_6T[refs[1]]} um^2). "
-           f"'With edges' is a {SUBARRAY}x{SUBARRAY} sub-array with the drawn tie column on both "
-           "sides and the bitline termination; it is computed, not drawn, and has no periphery.", "",
+           f"'With edges' uses the drawn {SUBARRAY}x{SUBARRAY} bounding box with two substrate "
+           f"tie columns per bank and bitline terminations. The HV array uses two {HV_BANK_COLS}-column "
+           f"banks with a {HV_BANK_GAP_UM:g} um gap. The PDK main deck passed each array and reported "
+           f"{tap_control_violations} LU.b violations on the unsplit HV control.", "",
            "| Candidate | Pitch x (um) | Pitch y (um) | um^2/bit | vs foundry 6T | vs drawn 6T "
            "| um^2/bit with edges | vs foundry 6T | vs drawn 6T |",
            "|---|---|---|---|---|---|---|---|---|"]
@@ -303,20 +364,31 @@ def table(results: dict) -> str:
                    f"| {a['area_per_bit_um2']:.3f} | {a['ratio'][refs[0]]:.2f} | {a['ratio'][refs[1]]:.3f} "
                    f"| {edged:.3f} | {a['ratio_with_edges'][refs[0]]:.2f} | {a['ratio_with_edges'][refs[1]]:.3f} |")
     out += ["", "## Storage-node capacitance, interior bit of the 4x4 tile (fF)", "",
-            "Mean of the four interior bits. WWL/RWL/WBL/RBL are the bit's own lines; "
-            "'neighbours' is every other line and storage node. `klt` sees metal only, so its "
-            "WWL (and 3T RWL) values are zero by omission, not by measurement. `magic` includes "
-            "GatPoly. Neither includes contact fringe or the FET's own gate/junction capacitance.", ""]
+            "Mean of the four interior bits. WWL/RWL/WBL/RBL are the bit's own lines. "
+            "'Neighbours' covers the other lines and storage nodes. For `klt`, **unreported** "
+            "means the extractor emitted no pair for one or more of the bits (JSON `null`). "
+            "The WBL entries marked **partial** include Metal1 lateral coupling and omit "
+            "Metal1/Metal3 overlap. Totals and neighbour sums include the terms each extractor reported. "
+            "`magic` includes GatPoly. Contact fringe and FET gate/junction capacitance are excluded.", ""]
     cols = [(n, t) for n in results for t in ("klt", "magic")]
     out.append("| Component | " + " | ".join(f"{n} {t}" for n, t in cols) + " |")
     out.append("|---" * (len(cols) + 1) + "|")
     all_keys = list(dict.fromkeys(k for n, t in cols for k in results[n][t]["mean"]))
     for k in all_keys:
-        vals = [results[n][t]["mean"].get(k) for n, t in cols]
-        out.append(f"| {k} | " + " | ".join("-" if v is None else f"{v:.4f}" for v in vals) + " |")
+        vals = []
+        for name, tool in cols:
+            averages = results[name][tool]["mean"]
+            if k not in averages:
+                vals.append("-")
+            elif averages[k] is None:
+                vals.append("unreported")
+            else:
+                suffix = f" ({results[name][tool]['wbl_coverage']})" if tool == "klt" and k == "WBL" else ""
+                vals.append(f"{averages[k]:.4f}{suffix}")
+        out.append(f"| {k} | " + " | ".join(vals) + " |")
     out += ["", "## Periodicity", "",
-            "Largest difference (fF) of any component between the interior bits of the 4x4 tile "
-            "and of a 6x6 array from the same generator:", ""]
+            "Largest difference (fF) among components reported for every interior bit of both "
+            "the 4x4 tile and a 6x6 array from the same generator.", ""]
     for name, r in results.items():
         out.append(f"- {name}: klt {r['klt']['spread_4x4_vs_6x6_ff']}, magic {r['magic']['spread_4x4_vs_6x6_ff']}")
     out += ["", "## How the interior-bit values were obtained", "",
@@ -331,15 +403,23 @@ def table(results: dict) -> str:
             "", "## Not modelled, and other limits", ""]
     out += [f"- {x}" for x in LIMITATIONS]
     out += ["", "## Signoff", "",
-            "Curated `klt drc`, PDK main and maximal decks: clean on every tile, no waivers, no "
-            "`SRAM` marker layer. `klt lvs` with `compare_mos_flavour`: match."]
+            "Curated `klt drc` and PDK main and maximal decks passed on every 4x4 tile without "
+            "waivers. GDS geometry checks found no `SRAM` drawing polygons on layer 25/0. "
+            "`klt lvs` matched with `compare_mos_flavour` enabled."]
     return "\n".join(out) + "\n"
 
 
 def main() -> None:
     klt_version = toolchain_pin.check_klt(KLT)
     pin = json.loads((ROOT / "sim" / "pdk.json").read_text())["release_tag"].lstrip("v")
-    pdk_version = (PDK / ".fetched-version").read_text().strip()
+    version_file = PDK / ".fetched-version"
+    required = [version_file, *(DRC_DIR / deck for deck in NATIVE.values()),
+                MAGIC_DIR / "ihp-sg13g2.magicrc", MAGIC_DIR / "ihp-sg13g2-extract.tech"]
+    missing = [str(path.relative_to(PDK)) for path in required if not path.is_file()]
+    if missing:
+        fail(f"layout PDK files missing at {PDK}: {', '.join(missing)}. "
+             "Run python3 sim/tools/fetch_pdk.py --layout <fresh-dir> and set PDK_ROOT.")
+    pdk_version = version_file.read_text().strip()
     if pdk_version != pin:
         fail(f"PDK {pdk_version} at {PDK} is not the pinned {pin}")
     # the record names the commit it verified, so that commit must hold the inputs
@@ -358,11 +438,13 @@ def main() -> None:
         rec.mkdir()
         bad = scratch / "bad.gds"
         bad_fixture(bad)
+        tap_control_violations = tap_negative_control(rec, scratch, bad)
         results = {}
         for name, cell in gen.CELLS.items():
             top = gen.cell_name(cell, 4, 4)
             gds = f"layout/bitcell/{top}.gds"
             print(f"== {name}", flush=True)
+            require_no_sram_marker(ROOT / gds)
             # committed inputs must be what the generator produces
             gen.write_gds(gen.build(cell, 4, 4), scratch / "regen.gds")
             if (scratch / "regen.gds").read_bytes() != (ROOT / gds).read_bytes():
@@ -374,15 +456,18 @@ def main() -> None:
             gen.write_gds(gen.build(cell, 6, 6), gds6)
 
             res = {"gds_sha256": hashlib.sha256((ROOT / gds).read_bytes()).hexdigest(),
-                   "area": area(cell, ROOT / gds, top),
+                   "area": subarray_area(cell, rec, scratch, bad),
                    "drc": drc(gds, top, rec, bad),
                    "lvs": lvs(gds, top, cell, rec, scratch)}
-            k4, command, lateral = extract_klt(gds, top, cell, interior(4, 4), rec, scratch)
-            k6, _, _ = extract_klt(str(gds6), top6, cell, interior(6, 6), None, scratch)
+            k4, command, lateral, omitted = extract_klt(gds, top, cell, interior(4, 4), rec, scratch)
+            k6, _, _, _ = extract_klt(str(gds6), top6, cell, interior(6, 6), None, scratch)
             m4 = extract_magic(ROOT / gds, top, cell, interior(4, 4), rec, scratch)
             m6 = extract_magic(gds6, top6, cell, interior(6, 6), None, scratch)
+            klt_mean = mean(k4)
             res["klt"] = {"command": command, "lateral_coupling": lateral,
-                          "interior_bits_ff": k4, "mean": mean(k4),
+                          "interior_bits_ff": k4, "mean": klt_mean,
+                          "wbl_coverage": "unreported" if klt_mean["WBL"] is None else "partial",
+                          "unmodelled_overlap_by_layer_pair": omitted,
                           "spread_4x4_vs_6x6_ff": spread(k4, k6)}
             res["magic"] = {"interior_bits_ff": m4, "mean": mean(m4),
                             "spread_4x4_vs_6x6_ff": spread(m4, m6)}
@@ -401,12 +486,13 @@ def main() -> None:
             "sram_6t_reference_um2": SRAM_6T,
             "waivers": [],
             "limitations": LIMITATIONS,
-            "sram_marker_layer_used": False,
+            "sram_marker_layer_used": False,  # checked on every tile and area GDS
+            "unsplit_hv_control_lu_b_violations": tap_control_violations,
             "candidates": results,
         }
         (rec / "record.json").write_text(json.dumps(record, indent=2) + "\n")
         head = f"Commit {sha}, {stamp} UTC. " + "; ".join(f"{k}: {v}" for k, v in record["versions"].items())
-        (rec / "summary.md").write_text(table(results).replace("\n\n", f"\n\n{head}\n\n", 1))
+        (rec / "summary.md").write_text(table(results, tap_control_violations).replace("\n\n", f"\n\n{head}\n\n", 1))
         final.parent.mkdir(exist_ok=True)
         shutil.copytree(rec, final)
     print((final / "summary.md").read_text())

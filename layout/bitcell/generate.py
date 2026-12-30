@@ -41,6 +41,7 @@ ROOT = Path(__file__).resolve().parents[2]
 ACTIV, GATPOLY, CONT, PSD = (1, 0), (5, 0), (6, 0), (14, 0)
 METAL1, VIA1, METAL2, VIA2, METAL3 = (8, 0), (19, 0), (10, 0), (29, 0), (30, 0)
 TGO, PRBOUNDARY = (44, 0), (189, 4)
+SRAM_MARKER = (25, 0)
 POLY_LBL, M1_LBL, M2_LBL, M3_LBL = (5, 1), (8, 25), (10, 25), (30, 25)
 NAMES = {
     ACTIV: "Activ", GATPOLY: "GatPoly", CONT: "Cont", PSD: "pSD", METAL1: "Metal1",
@@ -166,7 +167,7 @@ def cell_name(c: Cell, rows: int, cols: int) -> str:
     return f"{c.name}_{rows}x{cols}"
 
 
-def build(c: Cell, rows: int, cols: int) -> kdb.Layout:
+def build(c: Cell, rows: int, cols: int, *, right_tap: bool = False) -> kdb.Layout:
     ly = kdb.Layout()
     ly.dbu = 0.001
     layers = {}
@@ -254,16 +255,20 @@ def build(c: Cell, rows: int, cols: int) -> kdb.Layout:
                 x1 = x0 + 0.86
             top.shapes(layer(TGO)).insert(box(x0, -0.6, x1, rows * h + 0.6))
 
-    # p+ substrate tie column (latch-up: LU.b <= 20 um); edge overhead, not per bit
-    tap_x = -(1.05 if c.hv_write else 0.65)
+    # p+ substrate tie columns (LU.b <= 20 um from active).
+    tap_offset = 1.05 if c.hv_write else 0.65
+    tap_centres = [-tap_offset]
+    if right_tap:
+        tap_centres.append(cols * w + tap_offset)
     y_lo, y_hi = 0.0, rows * h
-    top.shapes(layer(ACTIV)).insert(box(tap_x - PAD / 2, y_lo, tap_x + PAD / 2, y_hi))
-    top.shapes(layer(PSD)).insert(box(tap_x - TAP_W / 2, y_lo - 0.18, tap_x + TAP_W / 2, y_hi + 0.18))
-    top.shapes(layer(METAL1)).insert(box(tap_x - PAD / 2, y_lo, tap_x + PAD / 2, y_hi))
     n = int((y_hi - 0.3) / 0.36) + 1
-    for k in range(n):
-        top.shapes(layer(CONT)).insert(sq(tap_x, 0.15 + 0.36 * k, CO))
-    top.shapes(layer(M1_LBL)).insert(kdb.DText("SUB", kdb.DTrans(tap_x, 0.5)))
+    for tap_x in tap_centres:
+        top.shapes(layer(ACTIV)).insert(box(tap_x - PAD / 2, y_lo, tap_x + PAD / 2, y_hi))
+        top.shapes(layer(PSD)).insert(box(tap_x - TAP_W / 2, y_lo - 0.18, tap_x + TAP_W / 2, y_hi + 0.18))
+        top.shapes(layer(METAL1)).insert(box(tap_x - PAD / 2, y_lo, tap_x + PAD / 2, y_hi))
+        for k in range(n):
+            top.shapes(layer(CONT)).insert(sq(tap_x, 0.15 + 0.36 * k, CO))
+        top.shapes(layer(M1_LBL)).insert(kdb.DText("SUB", kdb.DTrans(tap_x, 0.5)))
 
     top.shapes(layer(PRBOUNDARY)).insert(box(0.0, 0.0, cols * w, rows * h))
 
