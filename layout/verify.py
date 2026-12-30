@@ -37,6 +37,26 @@ DRC_DIR = PDK / "libs.tech" / "klayout" / "tech" / "drc"
 NATIVE = {"main": "ihp-sg13g2.drc", "maximal": "rule_decks/sg13g2_maximal.drc"}
 # 6T SRAM references, um^2/bit (sources in issue #7; issue #1 picks the binding one)
 SRAM_6T = {"foundry_RM_IHPSG13": 3.50, "sg13g2_sram_drawn": 10.346}
+# Carried into every record. Re-read these when the pin or the PDK changes.
+LIMITATIONS = [
+    "klt (pinned sg13g2 deck) has no GatPoly, diffusion or contact capacitance, so its WWL and 3T "
+    "RWL coupling is absent rather than zero (2AMLogic/klayout-tools#12312).",
+    "klt same-layer lateral coupling depends on polygon order and can drop one side "
+    "(2AMLogic/klayout-tools#12311). Treat its values as lower bounds: the 2T 4x4 and 6x6 arrays "
+    "disagree on RWL for otherwise identical bits (0.0402 vs 0.0213 fF).",
+    "magic (PDK ihp-sg13g2-extract.tech, default nominal style) adds GatPoly area, fringe, sidewall "
+    "and overlap terms. It was not calibrated against a field solver or silicon.",
+    "Neither extractor computes contact (Cont) fringe or coupling, including the storage node's two "
+    "contacts to nearby gates and contacts. Totals are therefore likely low by an unquantified amount.",
+    "FET gate, gate-overlap (including WWL to storage node through the write FET) and junction "
+    "capacitance are not in these numbers; they belong to the device model. Poly-to-diffusion fringe "
+    "next to a gate may overlap the model's terms, so check before adding both.",
+    "Nominal process only: no capacitance corners, temperature or mismatch.",
+    "PDK DRC: main and maximal decks. Density and antenna tables were not run (tile-level layout).",
+    "The tile has unstrapped GatPoly wordlines and one tie column. An array needs ties at most "
+    "40 um apart (LU.b) and may need metal wordline straps; neither cost is in the area figures "
+    "beyond the edge columns.",
+]
 SUBARRAY = 32  # rows = columns assumed for edge overhead; LU.b allows < 40 um
 
 
@@ -299,6 +319,20 @@ def table(results: dict) -> str:
             "and of a 6x6 array from the same generator:", ""]
     for name, r in results.items():
         out.append(f"- {name}: klt {r['klt']['spread_4x4_vs_6x6_ff']}, magic {r['magic']['spread_4x4_vs_6x6_ff']}")
+    out += ["", "## How the interior-bit values were obtained", "",
+            "Every line and storage node of the whole array is labelled and extracted flat. The values "
+            "are read from the storage nodes that have a neighbouring bit on all eight sides "
+            "(rows and columns 1-2 of the 4x4 tile), so no edge bit is included.",
+            "", "## Extraction commands", ""]
+    out += [f"- `{r['klt']['command']}` (`parasitics.lateral_coupling`: {r['klt']['lateral_coupling']})"
+            for r in results.values()]
+    out += ["- magic: `gds read; load <top>; select top cell; extract all`, PDK `ihp-sg13g2.magicrc`; "
+            "GatPoly.label text is copied to GatPoly.pin in a scratch GDS so poly nets keep their names.",
+            "", "## Not modelled, and other limits", ""]
+    out += [f"- {x}" for x in LIMITATIONS]
+    out += ["", "## Signoff", "",
+            "Curated `klt drc`, PDK main and maximal decks: clean on every tile, no waivers, no "
+            "`SRAM` marker layer. `klt lvs` with `compare_mos_flavour`: match."]
     return "\n".join(out) + "\n"
 
 
@@ -366,11 +400,13 @@ def main() -> None:
             },
             "sram_6t_reference_um2": SRAM_6T,
             "waivers": [],
+            "limitations": LIMITATIONS,
             "sram_marker_layer_used": False,
             "candidates": results,
         }
         (rec / "record.json").write_text(json.dumps(record, indent=2) + "\n")
-        (rec / "summary.md").write_text(table(results))
+        head = f"Commit {sha}, {stamp} UTC. " + "; ".join(f"{k}: {v}" for k, v in record["versions"].items())
+        (rec / "summary.md").write_text(table(results).replace("\n\n", f"\n\n{head}\n\n", 1))
         final.parent.mkdir(exist_ok=True)
         shutil.copytree(rec, final)
     print((final / "summary.md").read_text())
