@@ -47,7 +47,7 @@ jobs:
           python3 sim/tools/build_osdi.py
           python3 sim/tools/build_osdi.py --check
       - name: SOA and model-integrity fault tests
-        run: python3 -m unittest sim.tests.test_soa sim.tests.test_models -v
+        run: python3 -m unittest sim.tests.test_soa sim.tests.test_models sim.tests.test_retention -v
       - name: 45-point corner selftest
         run: python3 -m sim.harness.cli selftest sim/device-smoke --jobs 2
       - name: Ordinary run (not committed from CI)

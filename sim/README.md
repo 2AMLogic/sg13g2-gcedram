@@ -2,7 +2,7 @@
 
 Testbenches and PVT corner results (ngspice). `harness/` is the runner (see
 `harness/README.md`); `device-smoke/` is the SG13G2 device-level smoke
-experiment.
+experiment; `retention/` is the loaded-column bitcell retention study.
 
 ## Pins
 
@@ -24,7 +24,7 @@ export PDK_ROOT="$PWD/sim/_pdk" PDK=ihp-sg13g2
 python3 sim/tools/fetch_pdk.py "$PDK_ROOT"      # ~370 MB download, sha256-checked
 python3 sim/tools/build_osdi.py                 # compiler fetched into sim/_tools/
 python3 sim/tools/build_osdi.py --check         # verify models and load them
-python3 -m unittest sim.tests.test_soa sim.tests.test_models
+python3 -m unittest sim.tests.test_soa sim.tests.test_models sim.tests.test_retention
 python3 -m sim.harness.cli selftest sim/device-smoke   # 45 normal + 45 sabotaged
 python3 -m sim.harness.cli run sim/device-smoke        # writes an append-only record
 ```
