@@ -1,0 +1,3217 @@
+{
+  "schema_version": 3,
+  "engine": "klayout",
+  "layout": {
+    "path": "layout/bitcell/gc3t_lv_4x4.gds",
+    "scope": "repo"
+  },
+  "reference": {
+    "path": "design/bitcell/gc3t_lv_4x4.spice",
+    "scope": "repo"
+  },
+  "top": "gc3t_lv_4x4",
+  "reference_top": "GC3T_LV_4X4",
+  "reference_conversion": {
+    "form": "subckt-call",
+    "deck": "sg13g2",
+    "device_map": null
+  },
+  "parameter_tolerance": null,
+  "options": {
+    "combine_devices": false,
+    "combine_devices_per_circuit": null,
+    "combine_devices_max_attempts": 25,
+    "flatten_layout": false,
+    "flatten_reference": false,
+    "netgen_setup": null,
+    "parameter_tolerance": null,
+    "compare_parameters": null,
+    "power_connectivity": null,
+    "anchor_top_level_pins": null,
+    "strict_top_level_pin_count": true,
+    "compare_mos_flavour": true,
+    "ignore_mos_bulk": false,
+    "supply_nets": [
+      "GND",
+      "VCC",
+      "VDD",
+      "VGND",
+      "VPWR",
+      "VSS"
+    ],
+    "finfet_bulk": null,
+    "normalize_stacks": false
+  },
+  "hints_applied": null,
+  "constant_nets_applied": null,
+  "status": "match",
+  "power_connectivity": {
+    "status": "unchecked",
+    "reason": "reference.form is 'subckt-call', whose reference netlist carries its own power/ground pins and nets -- they take part in the ordinary compare, so this check (which exists to cover the signal-only 'gate-level-verilog' form) does not apply",
+    "power_pins": [],
+    "power_pins_derivation": null,
+    "instance_count": 0,
+    "expected_nets": null,
+    "unchecked_expected_pins": [],
+    "excluded_pins": [],
+    "well_pin_method": null,
+    "substrate_pin_method": null,
+    "findings": [],
+    "finding_count": 0
+  },
+  "body_verification": {
+    "status": "verified",
+    "reason": null,
+    "device_classes": [],
+    "device_count": 0,
+    "inspected_count": 48,
+    "findings": [],
+    "finding_count": 0
+  },
+  "top_level_pin_anchoring": {
+    "enabled": false,
+    "anchored_pin_count": 0
+  },
+  "device_parameter_coverage": [
+    {
+      "class": "nfet",
+      "device_kind": "mos",
+      "layout_devices": 48,
+      "reference_devices": 48,
+      "compared": [
+        "L",
+        "W"
+      ],
+      "not_compared": [
+        {
+          "parameter": "AS",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "AD",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "PS",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "PD",
+          "reason": "secondary"
+        }
+      ],
+      "warning_absent_reason": "The ['AD', 'AS', 'PD', 'PS'] parameter(s) of this mos class are *secondary* -- KLayout declares them non-primary and kdb.NetlistComparer compares primary parameters only -- so none of them took part in this compare and each is NOT verified: they could differ between the two sides by any amount and this run would still report 'match'. No device.geometry_not_compared entry is raised for them. That warning is reserved for resistor, capacitor and diode classes, whose whole geometry sits outside a default compare; a MOS class's L/W are primary and compared by default, so a warning here would land on essentially every klt lvs run. The compared parameter(s) in this run were ['L', 'W']. Only this block names these secondary parameters: mismatches[] and category_counts carry nothing about them, so a gate that must reject an unverified parameter has to read not_compared (see docs/cli/lvs.md, 'device.geometry_not_compared')."
+    }
+  ],
+  "reference_parameter_coverage": [
+    {
+      "class": "nfet",
+      "device_kind": "mos",
+      "cards": 48,
+      "read": [
+        "l",
+        "w"
+      ],
+      "ignored": [],
+      "dropped": []
+    }
+  ],
+  "mismatches_omitted": false,
+  "mismatch_count": 1,
+  "error_count": 0,
+  "category_counts": {
+    "topology": 1
+  },
+  "category_error_counts": {},
+  "counts": {
+    "nets": {
+      "layout": 50,
+      "reference": 50,
+      "matched": 50
+    },
+    "devices": {
+      "layout": 48,
+      "reference": 48,
+      "matched": 48
+    },
+    "pins": {
+      "layout": 34,
+      "reference": 34,
+      "matched": 34
+    }
+  },
+  "pin_set_difference": {
+    "deck_synthesized_layout_pins": [],
+    "layout_only_pins": [],
+    "layout_only_pins_count": 0,
+    "layout_only_pins_truncated": false,
+    "reference_only_pins": [],
+    "reference_only_pins_count": 0,
+    "reference_only_pins_truncated": false
+  },
+  "ignored_layers": [
+    {
+      "layer": 189,
+      "datatype": 4,
+      "shapes": 1
+    }
+  ],
+  "warnings": [],
+  "sg13g2_passive_pairing": {
+    "status": "all_devices_paired",
+    "findings": []
+  },
+  "device_classes": [
+    "nfet",
+    "pfet",
+    "cap_cmim",
+    "rfcmim",
+    "cap_cmomi",
+    "cap_cmomf",
+    "resistor",
+    "dantenna",
+    "dpantenna",
+    "inductor",
+    "inductor3"
+  ],
+  "environment": {
+    "engine": "klayout",
+    "engine_version": "0.30.12",
+    "netgen_binary": null,
+    "layout_sha256": "e4473d5389114702b0ac5ba02b58dd2569a7813b271f62c9d9c35265c7a28d3a",
+    "reference_sha256": "f742e60ff3d39eed00defae6a4d0e67cc3564b4264a25db1a99c3c50f19d98a0",
+    "reference_netlist_closure": [
+      {
+        "path": "design/bitcell/gc3t_lv_4x4.spice",
+        "scope": "repo",
+        "sha256": "f742e60ff3d39eed00defae6a4d0e67cc3564b4264a25db1a99c3c50f19d98a0"
+      }
+    ],
+    "extracted_netlist": null
+  },
+  "provenance": {
+    "klt_version": "0.10.17.dev548+gc7f6493f9973",
+    "klt_git_commit": "c7f6493f997370bc3b6ec3dcb29e6d85555c086e",
+    "klt_reinstall_spec": "klayout-tools @ git+https://github.com/2AMLogic/klayout-tools@c7f6493f997370bc3b6ec3dcb29e6d85555c086e",
+    "klayout_version": "0.30.12",
+    "pdk": null,
+    "deck": {
+      "name": "sg13g2",
+      "content_hash": "sha256:ab07a18805eeeba05be85895e1f7f657cf6e1a67bb6850dd9d7f435c39c7756f",
+      "released": false
+    },
+    "input": {
+      "content_hash": "sha256:e4473d5389114702b0ac5ba02b58dd2569a7813b271f62c9d9c35265c7a28d3a",
+      "role": "layout"
+    },
+    "klayout_version_mismatch": true
+  },
+  "mismatches": [
+    {
+      "category": "topology",
+      "severity": "warning",
+      "description": "device class has no counterpart on the other side, but no devices of this class were extracted either -- not a real topology mismatch: 'pfet'",
+      "side": "layout",
+      "net": null,
+      "device": {
+        "layout": null,
+        "reference": null,
+        "class": "pfet"
+      },
+      "property": null,
+      "details": null,
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null
+    }
+  ],
+  "net_correspondence_omitted": false,
+  "net_correspondence_count": 50,
+  "net_correspondence": [
+    {
+      "layout": "\\$13",
+      "layout_id": 11,
+      "layout_structural_id": "$5.d,$6.s",
+      "layout_circuit": "gc3t_lv_4x4",
+      "layout_anchor": null,
+      "reference": "N0_0",
+      "reference_id": 34,
+      "reference_structural_id": "R0_0.s,S0_0.d",
+      "reference_circuit": "GC3T_LV_4X4",
+      "reference_anchor": null,
+      "pin": false
+    },
+    {
+      "layout": "\\$15",
+      "layout_id": 13,
+      "layout_structural_id": "$10.s,$9.d",
+      "layout_circuit": "gc3t_lv_4x4",
+      "layout_anchor": null,
+      "reference": "N0_1",
+      "reference_id": 35,
+      "reference_structural_id": "R0_1.s,S0_1.d",
+      "reference_circuit": "GC3T_LV_4X4",
+      "reference_anchor": null,
+      "pin": false
+    },
+    {
+      "layout": "\\$16",
+      "layout_id": 14,
+      "layout_structural_id": "$13.d,$14.s",
+      "layout_circuit": "gc3t_lv_4x4",
+      "layout_anchor": null,
+      "reference": "N0_2",
+      "reference_id": 36,
+      "reference_structural_id": "R0_2.s,S0_2.d",
+      "reference_circuit": "GC3T_LV_4X4",
+      "reference_anchor": null,
+      "pin": false
+    },
+    {
+      "layout": "\\$14",
+      "layout_id": 12,
+      "layout_structural_id": "$17.d,$18.s",
+      "layout_circuit": "gc3t_lv_4x4",
+      "layout_anchor": null,
+      "reference": "N0_3",
+      "reference_id": 37,
+      "reference_structural_id": "R0_3.s,S0_3.d",
+      "reference_circuit": "GC3T_LV_4X4",
+      "reference_anchor": null,
+      "pin": false
+    },
+    {
+      "layout": "\\$29",
+      "layout_id": 27,
+      "layout_structural_id": "$7.d,$8.s",
+      "layout_circuit": "gc3t_lv_4x4",
+      "layout_anchor": null,
+      "reference": "N1_0",
+      "reference_id": 38,
+      "reference_structural_id": "R1_0.s,S1_0.d",
+      "reference_circuit": "GC3T_LV_4X4",
+      "reference_anchor": null,
+      "pin": false
+    },
+    {
+      "layout": "\\$28",
+      "layout_id": 26,
+      "layout_structural_id": "$11.d,$12.s",
+      "layout_circuit": "gc3t_lv_4x4",
+      "layout_anchor": null,
+      "reference": "N1_1",
+      "reference_id": 39,
+      "reference_structural_id": "R1_1.s,S1_1.d",
+      "reference_circuit": "GC3T_LV_4X4",
+      "reference_anchor": null,
+      "pin": false
+    },
+    {
+      "layout": "\\$27",
+      "layout_id": 25,
+      "layout_structural_id": "$15.d,$16.s",
+      "layout_circuit": "gc3t_lv_4x4",
+      "layout_anchor": null,
+      "reference": "N1_2",
+      "reference_id": 40,
+      "reference_structural_id": "R1_2.s,S1_2.d",
+      "reference_circuit": "GC3T_LV_4X4",
+      "reference_anchor": null,
+      "pin": false
+    },
+    {
+      "layout": "\\$26",
+      "layout_id": 24,
+      "layout_structural_id": "$19.d,$20.s",
+      "layout_circuit": "gc3t_lv_4x4",
+      "layout_anchor": null,
+      "reference": "N1_3",
+      "reference_id": 41,
+      "reference_structural_id": "R1_3.s,S1_3.d",
+      "reference_circuit": "GC3T_LV_4X4",
+      "reference_anchor": null,
+      "pin": false
+    },
+    {
+      "layout": "\\$39",
+      "layout_id": 37,
+      "layout_structural_id": "$29.d,$30.s",
+      "layout_circuit": "gc3t_lv_4x4",
+      "layout_anchor": null,
+      "reference": "N2_0",
+      "reference_id": 42,
+      "reference_structural_id": "R2_0.s,S2_0.d",
+      "reference_circuit": "GC3T_LV_4X4",
+      "reference_anchor": null,
+      "pin": false
+    },
+    {
+      "layout": "\\$40",
+      "layout_id": 38,
+      "layout_structural_id": "$33.d,$34.s",
+      "layout_circuit": "gc3t_lv_4x4",
+      "layout_anchor": null,
+      "reference": "N2_1",
+      "reference_id": 43,
+      "reference_structural_id": "R2_1.s,S2_1.d",
+      "reference_circuit": "GC3T_LV_4X4",
+      "reference_anchor": null,
+      "pin": false
+    },
+    {
+      "layout": "\\$38",
+      "layout_id": 36,
+      "layout_structural_id": "$37.d,$38.s",
+      "layout_circuit": "gc3t_lv_4x4",
+      "layout_anchor": null,
+      "reference": "N2_2",
+      "reference_id": 44,
+      "reference_structural_id": "R2_2.s,S2_2.d",
+      "reference_circuit": "GC3T_LV_4X4",
+      "reference_anchor": null,
+      "pin": false
+    },
+    {
+      "layout": "\\$37",
+      "layout_id": 35,
+      "layout_structural_id": "$41.d,$42.s",
+      "layout_circuit": "gc3t_lv_4x4",
+      "layout_anchor": null,
+      "reference": "N2_3",
+      "reference_id": 45,
+      "reference_structural_id": "R2_3.s,S2_3.d",
+      "reference_circuit": "GC3T_LV_4X4",
+      "reference_anchor": null,
+      "pin": false
+    },
+    {
+      "layout": "\\$47",
+      "layout_id": 45,
+      "layout_structural_id": "$31.d,$32.s",
+      "layout_circuit": "gc3t_lv_4x4",
+      "layout_anchor": null,
+      "reference": "N3_0",
+      "reference_id": 46,
+      "reference_structural_id": "R3_0.s,S3_0.d",
+      "reference_circuit": "GC3T_LV_4X4",
+      "reference_anchor": null,
+      "pin": false
+    },
+    {
+      "layout": "\\$49",
+      "layout_id": 47,
+      "layout_structural_id": "$35.d,$36.s",
+      "layout_circuit": "gc3t_lv_4x4",
+      "layout_anchor": null,
+      "reference": "N3_1",
+      "reference_id": 47,
+      "reference_structural_id": "R3_1.s,S3_1.d",
+      "reference_circuit": "GC3T_LV_4X4",
+      "reference_anchor": null,
+      "pin": false
+    },
+    {
+      "layout": "\\$48",
+      "layout_id": 46,
+      "layout_structural_id": "$39.d,$40.s",
+      "layout_circuit": "gc3t_lv_4x4",
+      "layout_anchor": null,
+      "reference": "N3_2",
+      "reference_id": 48,
+      "reference_structural_id": "R3_2.s,S3_2.d",
+      "reference_circuit": "GC3T_LV_4X4",
+      "reference_anchor": null,
+      "pin": false
+    },
+    {
+      "layout": "\\$46",
+      "layout_id": 44,
+      "layout_structural_id": "$43.d,$44.s",
+      "layout_circuit": "gc3t_lv_4x4",
+      "layout_anchor": null,
+      "reference": "N3_3",
+      "reference_id": 49,
+      "reference_structural_id": "R3_3.s,S3_3.d",
+      "reference_circuit": "GC3T_LV_4X4",
+      "reference_anchor": null,
+      "pin": false
+    },
+    {
+      "layout": "RBL0",
+      "layout_id": 16,
+      "layout_structural_id": "$30.d,$31.s,$6.d,$7.s",
+      "layout_circuit": "gc3t_lv_4x4",
+      "layout_anchor": {
+        "cell": "gc3t_lv_4x4",
+        "layer": 6,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 0.58,
+          "bottom": 1.45,
+          "right": 0.74,
+          "top": 1.61
+        }
+      },
+      "reference": "RBL0",
+      "reference_id": 12,
+      "reference_structural_id": "R0_0.d,R1_0.d,R2_0.d,R3_0.d",
+      "reference_circuit": "GC3T_LV_4X4",
+      "reference_anchor": null,
+      "pin": true
+    },
+    {
+      "layout": "RBL1",
+      "layout_id": 17,
+      "layout_structural_id": "$10.d,$11.s,$34.d,$35.s",
+      "layout_circuit": "gc3t_lv_4x4",
+      "layout_anchor": {
+        "cell": "gc3t_lv_4x4",
+        "layer": 6,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 1.61,
+          "bottom": 1.45,
+          "right": 1.77,
+          "top": 1.61
+        }
+      },
+      "reference": "RBL1",
+      "reference_id": 13,
+      "reference_structural_id": "R0_1.d,R1_1.d,R2_1.d,R3_1.d",
+      "reference_circuit": "GC3T_LV_4X4",
+      "reference_anchor": null,
+      "pin": true
+    },
+    {
+      "layout": "RBL2",
+      "layout_id": 18,
+      "layout_structural_id": "$14.d,$15.s,$38.d,$39.s",
+      "layout_circuit": "gc3t_lv_4x4",
+      "layout_anchor": {
+        "cell": "gc3t_lv_4x4",
+        "layer": 6,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 2.64,
+          "bottom": 1.45,
+          "right": 2.8,
+          "top": 1.61
+        }
+      },
+      "reference": "RBL2",
+      "reference_id": 14,
+      "reference_structural_id": "R0_2.d,R1_2.d,R2_2.d,R3_2.d",
+      "reference_circuit": "GC3T_LV_4X4",
+      "reference_anchor": null,
+      "pin": true
+    },
+    {
+      "layout": "RBL3",
+      "layout_id": 19,
+      "layout_structural_id": "$18.d,$19.s,$42.d,$43.s",
+      "layout_circuit": "gc3t_lv_4x4",
+      "layout_anchor": {
+        "cell": "gc3t_lv_4x4",
+        "layer": 6,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 3.67,
+          "bottom": 1.45,
+          "right": 3.83,
+          "top": 1.61
+        }
+      },
+      "reference": "RBL3",
+      "reference_id": 15,
+      "reference_structural_id": "R0_3.d,R1_3.d,R2_3.d,R3_3.d",
+      "reference_circuit": "GC3T_LV_4X4",
+      "reference_anchor": null,
+      "pin": true
+    },
+    {
+      "layout": "RWL0",
+      "layout_id": 10,
+      "layout_structural_id": "$10.g,$14.g,$18.g,$6.g",
+      "layout_circuit": "gc3t_lv_4x4",
+      "layout_anchor": {
+        "cell": "gc3t_lv_4x4",
+        "layer": 5,
+        "datatype": 0,
+        "bbox_um": {
+          "left": -0.18,
+          "bottom": 1.21,
+          "right": 4.3,
+          "top": 1.34
+        }
+      },
+      "reference": "RWL0",
+      "reference_id": 4,
+      "reference_structural_id": "R0_0.g,R0_1.g,R0_2.g,R0_3.g",
+      "reference_circuit": "GC3T_LV_4X4",
+      "reference_anchor": null,
+      "pin": true
+    },
+    {
+      "layout": "RWL1",
+      "layout_id": 15,
+      "layout_structural_id": "$11.g,$15.g,$19.g,$7.g",
+      "layout_circuit": "gc3t_lv_4x4",
+      "layout_anchor": {
+        "cell": "gc3t_lv_4x4",
+        "layer": 5,
+        "datatype": 0,
+        "bbox_um": {
+          "left": -0.18,
+          "bottom": 1.72,
+          "right": 4.3,
+          "top": 1.85
+        }
+      },
+      "reference": "RWL1",
+      "reference_id": 5,
+      "reference_structural_id": "R1_0.g,R1_1.g,R1_2.g,R1_3.g",
+      "reference_circuit": "GC3T_LV_4X4",
+      "reference_anchor": null,
+      "pin": true
+    },
+    {
+      "layout": "RWL2",
+      "layout_id": 34,
+      "layout_structural_id": "$30.g,$34.g,$38.g,$42.g",
+      "layout_circuit": "gc3t_lv_4x4",
+      "layout_anchor": {
+        "cell": "gc3t_lv_4x4",
+        "layer": 5,
+        "datatype": 0,
+        "bbox_um": {
+          "left": -0.18,
+          "bottom": 4.27,
+          "right": 4.3,
+          "top": 4.4
+        }
+      },
+      "reference": "RWL2",
+      "reference_id": 6,
+      "reference_structural_id": "R2_0.g,R2_1.g,R2_2.g,R2_3.g",
+      "reference_circuit": "GC3T_LV_4X4",
+      "reference_anchor": null,
+      "pin": true
+    },
+    {
+      "layout": "RWL3",
+      "layout_id": 40,
+      "layout_structural_id": "$31.g,$35.g,$39.g,$43.g",
+      "layout_circuit": "gc3t_lv_4x4",
+      "layout_anchor": {
+        "cell": "gc3t_lv_4x4",
+        "layer": 5,
+        "datatype": 0,
+        "bbox_um": {
+          "left": -0.18,
+          "bottom": 4.78,
+          "right": 4.3,
+          "top": 4.91
+        }
+      },
+      "reference": "RWL3",
+      "reference_id": 7,
+      "reference_structural_id": "R3_0.g,R3_1.g,R3_2.g,R3_3.g",
+      "reference_circuit": "GC3T_LV_4X4",
+      "reference_anchor": null,
+      "pin": true
+    },
+    {
+      "layout": "SN0_0",
+      "layout_id": 5,
+      "layout_structural_id": "$1.d,$5.g",
+      "layout_circuit": "gc3t_lv_4x4",
+      "layout_anchor": {
+        "cell": "gc3t_lv_4x4",
+        "layer": 5,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 0.14,
+          "bottom": 0.73,
+          "right": 0.99,
+          "top": 1.03
+        }
+      },
+      "reference": "SN0_0",
+      "reference_id": 16,
+      "reference_structural_id": "S0_0.g,W0_0.s",
+      "reference_circuit": "GC3T_LV_4X4",
+      "reference_anchor": null,
+      "pin": true
+    },
+    {
+      "layout": "SN0_1",
+      "layout_id": 6,
+      "layout_structural_id": "$2.d,$9.g",
+      "layout_circuit": "gc3t_lv_4x4",
+      "layout_anchor": {
+        "cell": "gc3t_lv_4x4",
+        "layer": 5,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 1.17,
+          "bottom": 0.73,
+          "right": 2.02,
+          "top": 1.03
+        }
+      },
+      "reference": "SN0_1",
+      "reference_id": 17,
+      "reference_structural_id": "S0_1.g,W0_1.s",
+      "reference_circuit": "GC3T_LV_4X4",
+      "reference_anchor": null,
+      "pin": true
+    },
+    {
+      "layout": "SN0_2",
+      "layout_id": 7,
+      "layout_structural_id": "$13.g,$3.d",
+      "layout_circuit": "gc3t_lv_4x4",
+      "layout_anchor": {
+        "cell": "gc3t_lv_4x4",
+        "layer": 5,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 2.2,
+          "bottom": 0.73,
+          "right": 3.05,
+          "top": 1.03
+        }
+      },
+      "reference": "SN0_2",
+      "reference_id": 18,
+      "reference_structural_id": "S0_2.g,W0_2.s",
+      "reference_circuit": "GC3T_LV_4X4",
+      "reference_anchor": null,
+      "pin": true
+    },
+    {
+      "layout": "SN0_3",
+      "layout_id": 8,
+      "layout_structural_id": "$17.g,$4.d",
+      "layout_circuit": "gc3t_lv_4x4",
+      "layout_anchor": {
+        "cell": "gc3t_lv_4x4",
+        "layer": 5,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 3.23,
+          "bottom": 0.73,
+          "right": 4.08,
+          "top": 1.03
+        }
+      },
+      "reference": "SN0_3",
+      "reference_id": 19,
+      "reference_structural_id": "S0_3.g,W0_3.s",
+      "reference_circuit": "GC3T_LV_4X4",
+      "reference_anchor": null,
+      "pin": true
+    },
+    {
+      "layout": "SN1_0",
+      "layout_id": 20,
+      "layout_structural_id": "$21.s,$8.g",
+      "layout_circuit": "gc3t_lv_4x4",
+      "layout_anchor": {
+        "cell": "gc3t_lv_4x4",
+        "layer": 5,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 0.14,
+          "bottom": 2.03,
+          "right": 0.99,
+          "top": 2.33
+        }
+      },
+      "reference": "SN1_0",
+      "reference_id": 20,
+      "reference_structural_id": "S1_0.g,W1_0.s",
+      "reference_circuit": "GC3T_LV_4X4",
+      "reference_anchor": null,
+      "pin": true
+    },
+    {
+      "layout": "SN1_1",
+      "layout_id": 21,
+      "layout_structural_id": "$12.g,$23.s",
+      "layout_circuit": "gc3t_lv_4x4",
+      "layout_anchor": {
+        "cell": "gc3t_lv_4x4",
+        "layer": 5,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 1.17,
+          "bottom": 2.03,
+          "right": 2.02,
+          "top": 2.33
+        }
+      },
+      "reference": "SN1_1",
+      "reference_id": 21,
+      "reference_structural_id": "S1_1.g,W1_1.s",
+      "reference_circuit": "GC3T_LV_4X4",
+      "reference_anchor": null,
+      "pin": true
+    },
+    {
+      "layout": "SN1_2",
+      "layout_id": 22,
+      "layout_structural_id": "$16.g,$25.s",
+      "layout_circuit": "gc3t_lv_4x4",
+      "layout_anchor": {
+        "cell": "gc3t_lv_4x4",
+        "layer": 5,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 2.2,
+          "bottom": 2.03,
+          "right": 3.05,
+          "top": 2.33
+        }
+      },
+      "reference": "SN1_2",
+      "reference_id": 22,
+      "reference_structural_id": "S1_2.g,W1_2.s",
+      "reference_circuit": "GC3T_LV_4X4",
+      "reference_anchor": null,
+      "pin": true
+    },
+    {
+      "layout": "SN1_3",
+      "layout_id": 23,
+      "layout_structural_id": "$20.g,$27.s",
+      "layout_circuit": "gc3t_lv_4x4",
+      "layout_anchor": {
+        "cell": "gc3t_lv_4x4",
+        "layer": 5,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 3.23,
+          "bottom": 2.03,
+          "right": 4.08,
+          "top": 2.33
+        }
+      },
+      "reference": "SN1_3",
+      "reference_id": 23,
+      "reference_structural_id": "S1_3.g,W1_3.s",
+      "reference_circuit": "GC3T_LV_4X4",
+      "reference_anchor": null,
+      "pin": true
+    },
+    {
+      "layout": "SN2_0",
+      "layout_id": 30,
+      "layout_structural_id": "$22.d,$29.g",
+      "layout_circuit": "gc3t_lv_4x4",
+      "layout_anchor": {
+        "cell": "gc3t_lv_4x4",
+        "layer": 5,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 0.14,
+          "bottom": 3.79,
+          "right": 0.99,
+          "top": 4.09
+        }
+      },
+      "reference": "SN2_0",
+      "reference_id": 24,
+      "reference_structural_id": "S2_0.g,W2_0.s",
+      "reference_circuit": "GC3T_LV_4X4",
+      "reference_anchor": null,
+      "pin": true
+    },
+    {
+      "layout": "SN2_1",
+      "layout_id": 31,
+      "layout_structural_id": "$24.d,$33.g",
+      "layout_circuit": "gc3t_lv_4x4",
+      "layout_anchor": {
+        "cell": "gc3t_lv_4x4",
+        "layer": 5,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 1.17,
+          "bottom": 3.79,
+          "right": 2.02,
+          "top": 4.09
+        }
+      },
+      "reference": "SN2_1",
+      "reference_id": 25,
+      "reference_structural_id": "S2_1.g,W2_1.s",
+      "reference_circuit": "GC3T_LV_4X4",
+      "reference_anchor": null,
+      "pin": true
+    },
+    {
+      "layout": "SN2_2",
+      "layout_id": 32,
+      "layout_structural_id": "$26.d,$37.g",
+      "layout_circuit": "gc3t_lv_4x4",
+      "layout_anchor": {
+        "cell": "gc3t_lv_4x4",
+        "layer": 5,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 2.2,
+          "bottom": 3.79,
+          "right": 3.05,
+          "top": 4.09
+        }
+      },
+      "reference": "SN2_2",
+      "reference_id": 26,
+      "reference_structural_id": "S2_2.g,W2_2.s",
+      "reference_circuit": "GC3T_LV_4X4",
+      "reference_anchor": null,
+      "pin": true
+    },
+    {
+      "layout": "SN2_3",
+      "layout_id": 33,
+      "layout_structural_id": "$28.d,$41.g",
+      "layout_circuit": "gc3t_lv_4x4",
+      "layout_anchor": {
+        "cell": "gc3t_lv_4x4",
+        "layer": 5,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 3.23,
+          "bottom": 3.79,
+          "right": 4.08,
+          "top": 4.09
+        }
+      },
+      "reference": "SN2_3",
+      "reference_id": 27,
+      "reference_structural_id": "S2_3.g,W2_3.s",
+      "reference_circuit": "GC3T_LV_4X4",
+      "reference_anchor": null,
+      "pin": true
+    },
+    {
+      "layout": "SN3_0",
+      "layout_id": 39,
+      "layout_structural_id": "$32.g,$45.s",
+      "layout_circuit": "gc3t_lv_4x4",
+      "layout_anchor": {
+        "cell": "gc3t_lv_4x4",
+        "layer": 5,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 0.14,
+          "bottom": 5.09,
+          "right": 0.99,
+          "top": 5.39
+        }
+      },
+      "reference": "SN3_0",
+      "reference_id": 28,
+      "reference_structural_id": "S3_0.g,W3_0.s",
+      "reference_circuit": "GC3T_LV_4X4",
+      "reference_anchor": null,
+      "pin": true
+    },
+    {
+      "layout": "SN3_1",
+      "layout_id": 41,
+      "layout_structural_id": "$36.g,$46.s",
+      "layout_circuit": "gc3t_lv_4x4",
+      "layout_anchor": {
+        "cell": "gc3t_lv_4x4",
+        "layer": 5,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 1.17,
+          "bottom": 5.09,
+          "right": 2.02,
+          "top": 5.39
+        }
+      },
+      "reference": "SN3_1",
+      "reference_id": 29,
+      "reference_structural_id": "S3_1.g,W3_1.s",
+      "reference_circuit": "GC3T_LV_4X4",
+      "reference_anchor": null,
+      "pin": true
+    },
+    {
+      "layout": "SN3_2",
+      "layout_id": 42,
+      "layout_structural_id": "$40.g,$47.s",
+      "layout_circuit": "gc3t_lv_4x4",
+      "layout_anchor": {
+        "cell": "gc3t_lv_4x4",
+        "layer": 5,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 2.2,
+          "bottom": 5.09,
+          "right": 3.05,
+          "top": 5.39
+        }
+      },
+      "reference": "SN3_2",
+      "reference_id": 30,
+      "reference_structural_id": "S3_2.g,W3_2.s",
+      "reference_circuit": "GC3T_LV_4X4",
+      "reference_anchor": null,
+      "pin": true
+    },
+    {
+      "layout": "SN3_3",
+      "layout_id": 43,
+      "layout_structural_id": "$44.g,$48.s",
+      "layout_circuit": "gc3t_lv_4x4",
+      "layout_anchor": {
+        "cell": "gc3t_lv_4x4",
+        "layer": 5,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 3.23,
+          "bottom": 5.09,
+          "right": 4.08,
+          "top": 5.39
+        }
+      },
+      "reference": "SN3_3",
+      "reference_id": 31,
+      "reference_structural_id": "S3_3.g,W3_3.s",
+      "reference_circuit": "GC3T_LV_4X4",
+      "reference_anchor": null,
+      "pin": true
+    },
+    {
+      "layout": "SUB",
+      "layout_id": 49,
+      "layout_structural_id": "$1.b,$10.b,$11.b,$12.b,$13.b,$14.b,$15.b,$16.b,$17.b,$18.b,$19.b,$2.b,$20.b,$21.b,$22.b,$23.b,$24.b,$25.b,$26.b,$27.b,$28.b,$29.b,$3.b,$30.b,$31.b,$32.b,$33.b,$34.b,$35.b,$36.b,$37.b,$38.b,$39.b,$4.b,$40.b,$41.b,$42.b,$43.b,$44.b,$45.b,$46.b,$47.b,$48.b,$5.b,$6.b,$7.b,$8.b,$9.b",
+      "layout_circuit": "gc3t_lv_4x4",
+      "layout_anchor": {
+        "cell": "gc3t_lv_4x4",
+        "layer": 6,
+        "datatype": 0,
+        "bbox_um": {
+          "left": -0.73,
+          "bottom": 0.07,
+          "right": -0.57,
+          "top": 0.23
+        }
+      },
+      "reference": "SUB",
+      "reference_id": 33,
+      "reference_structural_id": "R0_0.b,R0_1.b,R0_2.b,R0_3.b,R1_0.b,R1_1.b,R1_2.b,R1_3.b,R2_0.b,R2_1.b,R2_2.b,R2_3.b,R3_0.b,R3_1.b,R3_2.b,R3_3.b,S0_0.b,S0_1.b,S0_2.b,S0_3.b,S1_0.b,S1_1.b,S1_2.b,S1_3.b,S2_0.b,S2_1.b,S2_2.b,S2_3.b,S3_0.b,S3_1.b,S3_2.b,S3_3.b,W0_0.b,W0_1.b,W0_2.b,W0_3.b,W1_0.b,W1_1.b,W1_2.b,W1_3.b,W2_0.b,W2_1.b,W2_2.b,W2_3.b,W3_0.b,W3_1.b,W3_2.b,W3_3.b",
+      "reference_circuit": "GC3T_LV_4X4",
+      "reference_anchor": null,
+      "pin": true
+    },
+    {
+      "layout": "VSS",
+      "layout_id": 9,
+      "layout_structural_id": "$12.d,$13.s,$16.d,$17.s,$20.d,$29.s,$32.d,$33.s,$36.d,$37.s,$40.d,$41.s,$44.d,$5.s,$8.d,$9.s",
+      "layout_circuit": "gc3t_lv_4x4",
+      "layout_anchor": {
+        "cell": "gc3t_lv_4x4",
+        "layer": 6,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 0.58,
+          "bottom": 0.63,
+          "right": 0.74,
+          "top": 0.79
+        }
+      },
+      "reference": "VSS",
+      "reference_id": 32,
+      "reference_structural_id": "S0_0.s,S0_1.s,S0_2.s,S0_3.s,S1_0.s,S1_1.s,S1_2.s,S1_3.s,S2_0.s,S2_1.s,S2_2.s,S2_3.s,S3_0.s,S3_1.s,S3_2.s,S3_3.s",
+      "reference_circuit": "GC3T_LV_4X4",
+      "reference_anchor": null,
+      "pin": true
+    },
+    {
+      "layout": "WBL0",
+      "layout_id": 0,
+      "layout_structural_id": "$1.s,$21.d,$22.s,$45.d",
+      "layout_circuit": "gc3t_lv_4x4",
+      "layout_anchor": {
+        "cell": "gc3t_lv_4x4",
+        "layer": 6,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 0.07,
+          "bottom": -0.08,
+          "right": 0.23,
+          "top": 0.08
+        }
+      },
+      "reference": "WBL0",
+      "reference_id": 8,
+      "reference_structural_id": "W0_0.d,W1_0.d,W2_0.d,W3_0.d",
+      "reference_circuit": "GC3T_LV_4X4",
+      "reference_anchor": null,
+      "pin": true
+    },
+    {
+      "layout": "WBL1",
+      "layout_id": 1,
+      "layout_structural_id": "$2.s,$23.d,$24.s,$46.d",
+      "layout_circuit": "gc3t_lv_4x4",
+      "layout_anchor": {
+        "cell": "gc3t_lv_4x4",
+        "layer": 6,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 1.1,
+          "bottom": -0.08,
+          "right": 1.26,
+          "top": 0.08
+        }
+      },
+      "reference": "WBL1",
+      "reference_id": 9,
+      "reference_structural_id": "W0_1.d,W1_1.d,W2_1.d,W3_1.d",
+      "reference_circuit": "GC3T_LV_4X4",
+      "reference_anchor": null,
+      "pin": true
+    },
+    {
+      "layout": "WBL2",
+      "layout_id": 2,
+      "layout_structural_id": "$25.d,$26.s,$3.s,$47.d",
+      "layout_circuit": "gc3t_lv_4x4",
+      "layout_anchor": {
+        "cell": "gc3t_lv_4x4",
+        "layer": 6,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 2.13,
+          "bottom": -0.08,
+          "right": 2.29,
+          "top": 0.08
+        }
+      },
+      "reference": "WBL2",
+      "reference_id": 10,
+      "reference_structural_id": "W0_2.d,W1_2.d,W2_2.d,W3_2.d",
+      "reference_circuit": "GC3T_LV_4X4",
+      "reference_anchor": null,
+      "pin": true
+    },
+    {
+      "layout": "WBL3",
+      "layout_id": 3,
+      "layout_structural_id": "$27.d,$28.s,$4.s,$48.d",
+      "layout_circuit": "gc3t_lv_4x4",
+      "layout_anchor": {
+        "cell": "gc3t_lv_4x4",
+        "layer": 6,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 3.16,
+          "bottom": -0.08,
+          "right": 3.32,
+          "top": 0.08
+        }
+      },
+      "reference": "WBL3",
+      "reference_id": 11,
+      "reference_structural_id": "W0_3.d,W1_3.d,W2_3.d,W3_3.d",
+      "reference_circuit": "GC3T_LV_4X4",
+      "reference_anchor": null,
+      "pin": true
+    },
+    {
+      "layout": "WWL0",
+      "layout_id": 4,
+      "layout_structural_id": "$1.g,$2.g,$3.g,$4.g",
+      "layout_circuit": "gc3t_lv_4x4",
+      "layout_anchor": {
+        "cell": "gc3t_lv_4x4",
+        "layer": 5,
+        "datatype": 0,
+        "bbox_um": {
+          "left": -0.18,
+          "bottom": 0.19,
+          "right": 4.3,
+          "top": 0.32
+        }
+      },
+      "reference": "WWL0",
+      "reference_id": 0,
+      "reference_structural_id": "W0_0.g,W0_1.g,W0_2.g,W0_3.g",
+      "reference_circuit": "GC3T_LV_4X4",
+      "reference_anchor": null,
+      "pin": true
+    },
+    {
+      "layout": "WWL1",
+      "layout_id": 28,
+      "layout_structural_id": "$21.g,$23.g,$25.g,$27.g",
+      "layout_circuit": "gc3t_lv_4x4",
+      "layout_anchor": {
+        "cell": "gc3t_lv_4x4",
+        "layer": 5,
+        "datatype": 0,
+        "bbox_um": {
+          "left": -0.18,
+          "bottom": 2.74,
+          "right": 4.3,
+          "top": 2.87
+        }
+      },
+      "reference": "WWL1",
+      "reference_id": 1,
+      "reference_structural_id": "W1_0.g,W1_1.g,W1_2.g,W1_3.g",
+      "reference_circuit": "GC3T_LV_4X4",
+      "reference_anchor": null,
+      "pin": true
+    },
+    {
+      "layout": "WWL2",
+      "layout_id": 29,
+      "layout_structural_id": "$22.g,$24.g,$26.g,$28.g",
+      "layout_circuit": "gc3t_lv_4x4",
+      "layout_anchor": {
+        "cell": "gc3t_lv_4x4",
+        "layer": 5,
+        "datatype": 0,
+        "bbox_um": {
+          "left": -0.18,
+          "bottom": 3.25,
+          "right": 4.3,
+          "top": 3.38
+        }
+      },
+      "reference": "WWL2",
+      "reference_id": 2,
+      "reference_structural_id": "W2_0.g,W2_1.g,W2_2.g,W2_3.g",
+      "reference_circuit": "GC3T_LV_4X4",
+      "reference_anchor": null,
+      "pin": true
+    },
+    {
+      "layout": "WWL3",
+      "layout_id": 48,
+      "layout_structural_id": "$45.g,$46.g,$47.g,$48.g",
+      "layout_circuit": "gc3t_lv_4x4",
+      "layout_anchor": {
+        "cell": "gc3t_lv_4x4",
+        "layer": 5,
+        "datatype": 0,
+        "bbox_um": {
+          "left": -0.18,
+          "bottom": 5.8,
+          "right": 4.3,
+          "top": 5.93
+        }
+      },
+      "reference": "WWL3",
+      "reference_id": 3,
+      "reference_structural_id": "W3_0.g,W3_1.g,W3_2.g,W3_3.g",
+      "reference_circuit": "GC3T_LV_4X4",
+      "reference_anchor": null,
+      "pin": true
+    }
+  ],
+  "device_correspondence": [
+    {
+      "reference": {
+        "circuit": "GC3T_LV_4X4",
+        "class": "NFET",
+        "name": "R0_0",
+        "members": [
+          {
+            "name": "R0_0",
+            "class": "NFET",
+            "placement": null,
+            "source": {
+              "circuit": "GC3T_LV_4X4",
+              "device": "R0_0",
+              "instance": "XMR0_0"
+            }
+          }
+        ]
+      },
+      "layout": {
+        "circuit": "gc3t_lv_4x4",
+        "class": "nfet",
+        "name": "$6",
+        "members": [
+          {
+            "name": "$6",
+            "class": "nfet",
+            "placement": {
+              "cell": "gc3t_lv_4x4",
+              "instance_path": [],
+              "x_um": 0.66,
+              "y_um": 1.275
+            },
+            "source": {
+              "circuit": "gc3t_lv_4x4",
+              "device": "$6",
+              "instance": null
+            }
+          }
+        ]
+      }
+    },
+    {
+      "reference": {
+        "circuit": "GC3T_LV_4X4",
+        "class": "NFET",
+        "name": "R0_1",
+        "members": [
+          {
+            "name": "R0_1",
+            "class": "NFET",
+            "placement": null,
+            "source": {
+              "circuit": "GC3T_LV_4X4",
+              "device": "R0_1",
+              "instance": "XMR0_1"
+            }
+          }
+        ]
+      },
+      "layout": {
+        "circuit": "gc3t_lv_4x4",
+        "class": "nfet",
+        "name": "$10",
+        "members": [
+          {
+            "name": "$10",
+            "class": "nfet",
+            "placement": {
+              "cell": "gc3t_lv_4x4",
+              "instance_path": [],
+              "x_um": 1.69,
+              "y_um": 1.275
+            },
+            "source": {
+              "circuit": "gc3t_lv_4x4",
+              "device": "$10",
+              "instance": null
+            }
+          }
+        ]
+      }
+    },
+    {
+      "reference": {
+        "circuit": "GC3T_LV_4X4",
+        "class": "NFET",
+        "name": "R0_2",
+        "members": [
+          {
+            "name": "R0_2",
+            "class": "NFET",
+            "placement": null,
+            "source": {
+              "circuit": "GC3T_LV_4X4",
+              "device": "R0_2",
+              "instance": "XMR0_2"
+            }
+          }
+        ]
+      },
+      "layout": {
+        "circuit": "gc3t_lv_4x4",
+        "class": "nfet",
+        "name": "$14",
+        "members": [
+          {
+            "name": "$14",
+            "class": "nfet",
+            "placement": {
+              "cell": "gc3t_lv_4x4",
+              "instance_path": [],
+              "x_um": 2.72,
+              "y_um": 1.275
+            },
+            "source": {
+              "circuit": "gc3t_lv_4x4",
+              "device": "$14",
+              "instance": null
+            }
+          }
+        ]
+      }
+    },
+    {
+      "reference": {
+        "circuit": "GC3T_LV_4X4",
+        "class": "NFET",
+        "name": "R0_3",
+        "members": [
+          {
+            "name": "R0_3",
+            "class": "NFET",
+            "placement": null,
+            "source": {
+              "circuit": "GC3T_LV_4X4",
+              "device": "R0_3",
+              "instance": "XMR0_3"
+            }
+          }
+        ]
+      },
+      "layout": {
+        "circuit": "gc3t_lv_4x4",
+        "class": "nfet",
+        "name": "$18",
+        "members": [
+          {
+            "name": "$18",
+            "class": "nfet",
+            "placement": {
+              "cell": "gc3t_lv_4x4",
+              "instance_path": [],
+              "x_um": 3.75,
+              "y_um": 1.275
+            },
+            "source": {
+              "circuit": "gc3t_lv_4x4",
+              "device": "$18",
+              "instance": null
+            }
+          }
+        ]
+      }
+    },
+    {
+      "reference": {
+        "circuit": "GC3T_LV_4X4",
+        "class": "NFET",
+        "name": "R1_0",
+        "members": [
+          {
+            "name": "R1_0",
+            "class": "NFET",
+            "placement": null,
+            "source": {
+              "circuit": "GC3T_LV_4X4",
+              "device": "R1_0",
+              "instance": "XMR1_0"
+            }
+          }
+        ]
+      },
+      "layout": {
+        "circuit": "gc3t_lv_4x4",
+        "class": "nfet",
+        "name": "$7",
+        "members": [
+          {
+            "name": "$7",
+            "class": "nfet",
+            "placement": {
+              "cell": "gc3t_lv_4x4",
+              "instance_path": [],
+              "x_um": 0.66,
+              "y_um": 1.785
+            },
+            "source": {
+              "circuit": "gc3t_lv_4x4",
+              "device": "$7",
+              "instance": null
+            }
+          }
+        ]
+      }
+    },
+    {
+      "reference": {
+        "circuit": "GC3T_LV_4X4",
+        "class": "NFET",
+        "name": "R1_1",
+        "members": [
+          {
+            "name": "R1_1",
+            "class": "NFET",
+            "placement": null,
+            "source": {
+              "circuit": "GC3T_LV_4X4",
+              "device": "R1_1",
+              "instance": "XMR1_1"
+            }
+          }
+        ]
+      },
+      "layout": {
+        "circuit": "gc3t_lv_4x4",
+        "class": "nfet",
+        "name": "$11",
+        "members": [
+          {
+            "name": "$11",
+            "class": "nfet",
+            "placement": {
+              "cell": "gc3t_lv_4x4",
+              "instance_path": [],
+              "x_um": 1.69,
+              "y_um": 1.785
+            },
+            "source": {
+              "circuit": "gc3t_lv_4x4",
+              "device": "$11",
+              "instance": null
+            }
+          }
+        ]
+      }
+    },
+    {
+      "reference": {
+        "circuit": "GC3T_LV_4X4",
+        "class": "NFET",
+        "name": "R1_2",
+        "members": [
+          {
+            "name": "R1_2",
+            "class": "NFET",
+            "placement": null,
+            "source": {
+              "circuit": "GC3T_LV_4X4",
+              "device": "R1_2",
+              "instance": "XMR1_2"
+            }
+          }
+        ]
+      },
+      "layout": {
+        "circuit": "gc3t_lv_4x4",
+        "class": "nfet",
+        "name": "$15",
+        "members": [
+          {
+            "name": "$15",
+            "class": "nfet",
+            "placement": {
+              "cell": "gc3t_lv_4x4",
+              "instance_path": [],
+              "x_um": 2.72,
+              "y_um": 1.785
+            },
+            "source": {
+              "circuit": "gc3t_lv_4x4",
+              "device": "$15",
+              "instance": null
+            }
+          }
+        ]
+      }
+    },
+    {
+      "reference": {
+        "circuit": "GC3T_LV_4X4",
+        "class": "NFET",
+        "name": "R1_3",
+        "members": [
+          {
+            "name": "R1_3",
+            "class": "NFET",
+            "placement": null,
+            "source": {
+              "circuit": "GC3T_LV_4X4",
+              "device": "R1_3",
+              "instance": "XMR1_3"
+            }
+          }
+        ]
+      },
+      "layout": {
+        "circuit": "gc3t_lv_4x4",
+        "class": "nfet",
+        "name": "$19",
+        "members": [
+          {
+            "name": "$19",
+            "class": "nfet",
+            "placement": {
+              "cell": "gc3t_lv_4x4",
+              "instance_path": [],
+              "x_um": 3.75,
+              "y_um": 1.785
+            },
+            "source": {
+              "circuit": "gc3t_lv_4x4",
+              "device": "$19",
+              "instance": null
+            }
+          }
+        ]
+      }
+    },
+    {
+      "reference": {
+        "circuit": "GC3T_LV_4X4",
+        "class": "NFET",
+        "name": "R2_0",
+        "members": [
+          {
+            "name": "R2_0",
+            "class": "NFET",
+            "placement": null,
+            "source": {
+              "circuit": "GC3T_LV_4X4",
+              "device": "R2_0",
+              "instance": "XMR2_0"
+            }
+          }
+        ]
+      },
+      "layout": {
+        "circuit": "gc3t_lv_4x4",
+        "class": "nfet",
+        "name": "$30",
+        "members": [
+          {
+            "name": "$30",
+            "class": "nfet",
+            "placement": {
+              "cell": "gc3t_lv_4x4",
+              "instance_path": [],
+              "x_um": 0.66,
+              "y_um": 4.335
+            },
+            "source": {
+              "circuit": "gc3t_lv_4x4",
+              "device": "$30",
+              "instance": null
+            }
+          }
+        ]
+      }
+    },
+    {
+      "reference": {
+        "circuit": "GC3T_LV_4X4",
+        "class": "NFET",
+        "name": "R2_1",
+        "members": [
+          {
+            "name": "R2_1",
+            "class": "NFET",
+            "placement": null,
+            "source": {
+              "circuit": "GC3T_LV_4X4",
+              "device": "R2_1",
+              "instance": "XMR2_1"
+            }
+          }
+        ]
+      },
+      "layout": {
+        "circuit": "gc3t_lv_4x4",
+        "class": "nfet",
+        "name": "$34",
+        "members": [
+          {
+            "name": "$34",
+            "class": "nfet",
+            "placement": {
+              "cell": "gc3t_lv_4x4",
+              "instance_path": [],
+              "x_um": 1.69,
+              "y_um": 4.335
+            },
+            "source": {
+              "circuit": "gc3t_lv_4x4",
+              "device": "$34",
+              "instance": null
+            }
+          }
+        ]
+      }
+    },
+    {
+      "reference": {
+        "circuit": "GC3T_LV_4X4",
+        "class": "NFET",
+        "name": "R2_2",
+        "members": [
+          {
+            "name": "R2_2",
+            "class": "NFET",
+            "placement": null,
+            "source": {
+              "circuit": "GC3T_LV_4X4",
+              "device": "R2_2",
+              "instance": "XMR2_2"
+            }
+          }
+        ]
+      },
+      "layout": {
+        "circuit": "gc3t_lv_4x4",
+        "class": "nfet",
+        "name": "$38",
+        "members": [
+          {
+            "name": "$38",
+            "class": "nfet",
+            "placement": {
+              "cell": "gc3t_lv_4x4",
+              "instance_path": [],
+              "x_um": 2.72,
+              "y_um": 4.335
+            },
+            "source": {
+              "circuit": "gc3t_lv_4x4",
+              "device": "$38",
+              "instance": null
+            }
+          }
+        ]
+      }
+    },
+    {
+      "reference": {
+        "circuit": "GC3T_LV_4X4",
+        "class": "NFET",
+        "name": "R2_3",
+        "members": [
+          {
+            "name": "R2_3",
+            "class": "NFET",
+            "placement": null,
+            "source": {
+              "circuit": "GC3T_LV_4X4",
+              "device": "R2_3",
+              "instance": "XMR2_3"
+            }
+          }
+        ]
+      },
+      "layout": {
+        "circuit": "gc3t_lv_4x4",
+        "class": "nfet",
+        "name": "$42",
+        "members": [
+          {
+            "name": "$42",
+            "class": "nfet",
+            "placement": {
+              "cell": "gc3t_lv_4x4",
+              "instance_path": [],
+              "x_um": 3.75,
+              "y_um": 4.335
+            },
+            "source": {
+              "circuit": "gc3t_lv_4x4",
+              "device": "$42",
+              "instance": null
+            }
+          }
+        ]
+      }
+    },
+    {
+      "reference": {
+        "circuit": "GC3T_LV_4X4",
+        "class": "NFET",
+        "name": "R3_0",
+        "members": [
+          {
+            "name": "R3_0",
+            "class": "NFET",
+            "placement": null,
+            "source": {
+              "circuit": "GC3T_LV_4X4",
+              "device": "R3_0",
+              "instance": "XMR3_0"
+            }
+          }
+        ]
+      },
+      "layout": {
+        "circuit": "gc3t_lv_4x4",
+        "class": "nfet",
+        "name": "$31",
+        "members": [
+          {
+            "name": "$31",
+            "class": "nfet",
+            "placement": {
+              "cell": "gc3t_lv_4x4",
+              "instance_path": [],
+              "x_um": 0.66,
+              "y_um": 4.845
+            },
+            "source": {
+              "circuit": "gc3t_lv_4x4",
+              "device": "$31",
+              "instance": null
+            }
+          }
+        ]
+      }
+    },
+    {
+      "reference": {
+        "circuit": "GC3T_LV_4X4",
+        "class": "NFET",
+        "name": "R3_1",
+        "members": [
+          {
+            "name": "R3_1",
+            "class": "NFET",
+            "placement": null,
+            "source": {
+              "circuit": "GC3T_LV_4X4",
+              "device": "R3_1",
+              "instance": "XMR3_1"
+            }
+          }
+        ]
+      },
+      "layout": {
+        "circuit": "gc3t_lv_4x4",
+        "class": "nfet",
+        "name": "$35",
+        "members": [
+          {
+            "name": "$35",
+            "class": "nfet",
+            "placement": {
+              "cell": "gc3t_lv_4x4",
+              "instance_path": [],
+              "x_um": 1.69,
+              "y_um": 4.845
+            },
+            "source": {
+              "circuit": "gc3t_lv_4x4",
+              "device": "$35",
+              "instance": null
+            }
+          }
+        ]
+      }
+    },
+    {
+      "reference": {
+        "circuit": "GC3T_LV_4X4",
+        "class": "NFET",
+        "name": "R3_2",
+        "members": [
+          {
+            "name": "R3_2",
+            "class": "NFET",
+            "placement": null,
+            "source": {
+              "circuit": "GC3T_LV_4X4",
+              "device": "R3_2",
+              "instance": "XMR3_2"
+            }
+          }
+        ]
+      },
+      "layout": {
+        "circuit": "gc3t_lv_4x4",
+        "class": "nfet",
+        "name": "$39",
+        "members": [
+          {
+            "name": "$39",
+            "class": "nfet",
+            "placement": {
+              "cell": "gc3t_lv_4x4",
+              "instance_path": [],
+              "x_um": 2.72,
+              "y_um": 4.845
+            },
+            "source": {
+              "circuit": "gc3t_lv_4x4",
+              "device": "$39",
+              "instance": null
+            }
+          }
+        ]
+      }
+    },
+    {
+      "reference": {
+        "circuit": "GC3T_LV_4X4",
+        "class": "NFET",
+        "name": "R3_3",
+        "members": [
+          {
+            "name": "R3_3",
+            "class": "NFET",
+            "placement": null,
+            "source": {
+              "circuit": "GC3T_LV_4X4",
+              "device": "R3_3",
+              "instance": "XMR3_3"
+            }
+          }
+        ]
+      },
+      "layout": {
+        "circuit": "gc3t_lv_4x4",
+        "class": "nfet",
+        "name": "$43",
+        "members": [
+          {
+            "name": "$43",
+            "class": "nfet",
+            "placement": {
+              "cell": "gc3t_lv_4x4",
+              "instance_path": [],
+              "x_um": 3.75,
+              "y_um": 4.845
+            },
+            "source": {
+              "circuit": "gc3t_lv_4x4",
+              "device": "$43",
+              "instance": null
+            }
+          }
+        ]
+      }
+    },
+    {
+      "reference": {
+        "circuit": "GC3T_LV_4X4",
+        "class": "NFET",
+        "name": "S0_0",
+        "members": [
+          {
+            "name": "S0_0",
+            "class": "NFET",
+            "placement": null,
+            "source": {
+              "circuit": "GC3T_LV_4X4",
+              "device": "S0_0",
+              "instance": "XMS0_0"
+            }
+          }
+        ]
+      },
+      "layout": {
+        "circuit": "gc3t_lv_4x4",
+        "class": "nfet",
+        "name": "$5",
+        "members": [
+          {
+            "name": "$5",
+            "class": "nfet",
+            "placement": {
+              "cell": "gc3t_lv_4x4",
+              "instance_path": [],
+              "x_um": 0.66,
+              "y_um": 0.965
+            },
+            "source": {
+              "circuit": "gc3t_lv_4x4",
+              "device": "$5",
+              "instance": null
+            }
+          }
+        ]
+      }
+    },
+    {
+      "reference": {
+        "circuit": "GC3T_LV_4X4",
+        "class": "NFET",
+        "name": "S0_1",
+        "members": [
+          {
+            "name": "S0_1",
+            "class": "NFET",
+            "placement": null,
+            "source": {
+              "circuit": "GC3T_LV_4X4",
+              "device": "S0_1",
+              "instance": "XMS0_1"
+            }
+          }
+        ]
+      },
+      "layout": {
+        "circuit": "gc3t_lv_4x4",
+        "class": "nfet",
+        "name": "$9",
+        "members": [
+          {
+            "name": "$9",
+            "class": "nfet",
+            "placement": {
+              "cell": "gc3t_lv_4x4",
+              "instance_path": [],
+              "x_um": 1.69,
+              "y_um": 0.965
+            },
+            "source": {
+              "circuit": "gc3t_lv_4x4",
+              "device": "$9",
+              "instance": null
+            }
+          }
+        ]
+      }
+    },
+    {
+      "reference": {
+        "circuit": "GC3T_LV_4X4",
+        "class": "NFET",
+        "name": "S0_2",
+        "members": [
+          {
+            "name": "S0_2",
+            "class": "NFET",
+            "placement": null,
+            "source": {
+              "circuit": "GC3T_LV_4X4",
+              "device": "S0_2",
+              "instance": "XMS0_2"
+            }
+          }
+        ]
+      },
+      "layout": {
+        "circuit": "gc3t_lv_4x4",
+        "class": "nfet",
+        "name": "$13",
+        "members": [
+          {
+            "name": "$13",
+            "class": "nfet",
+            "placement": {
+              "cell": "gc3t_lv_4x4",
+              "instance_path": [],
+              "x_um": 2.72,
+              "y_um": 0.965
+            },
+            "source": {
+              "circuit": "gc3t_lv_4x4",
+              "device": "$13",
+              "instance": null
+            }
+          }
+        ]
+      }
+    },
+    {
+      "reference": {
+        "circuit": "GC3T_LV_4X4",
+        "class": "NFET",
+        "name": "S0_3",
+        "members": [
+          {
+            "name": "S0_3",
+            "class": "NFET",
+            "placement": null,
+            "source": {
+              "circuit": "GC3T_LV_4X4",
+              "device": "S0_3",
+              "instance": "XMS0_3"
+            }
+          }
+        ]
+      },
+      "layout": {
+        "circuit": "gc3t_lv_4x4",
+        "class": "nfet",
+        "name": "$17",
+        "members": [
+          {
+            "name": "$17",
+            "class": "nfet",
+            "placement": {
+              "cell": "gc3t_lv_4x4",
+              "instance_path": [],
+              "x_um": 3.75,
+              "y_um": 0.965
+            },
+            "source": {
+              "circuit": "gc3t_lv_4x4",
+              "device": "$17",
+              "instance": null
+            }
+          }
+        ]
+      }
+    },
+    {
+      "reference": {
+        "circuit": "GC3T_LV_4X4",
+        "class": "NFET",
+        "name": "S1_0",
+        "members": [
+          {
+            "name": "S1_0",
+            "class": "NFET",
+            "placement": null,
+            "source": {
+              "circuit": "GC3T_LV_4X4",
+              "device": "S1_0",
+              "instance": "XMS1_0"
+            }
+          }
+        ]
+      },
+      "layout": {
+        "circuit": "gc3t_lv_4x4",
+        "class": "nfet",
+        "name": "$8",
+        "members": [
+          {
+            "name": "$8",
+            "class": "nfet",
+            "placement": {
+              "cell": "gc3t_lv_4x4",
+              "instance_path": [],
+              "x_um": 0.66,
+              "y_um": 2.095
+            },
+            "source": {
+              "circuit": "gc3t_lv_4x4",
+              "device": "$8",
+              "instance": null
+            }
+          }
+        ]
+      }
+    },
+    {
+      "reference": {
+        "circuit": "GC3T_LV_4X4",
+        "class": "NFET",
+        "name": "S1_1",
+        "members": [
+          {
+            "name": "S1_1",
+            "class": "NFET",
+            "placement": null,
+            "source": {
+              "circuit": "GC3T_LV_4X4",
+              "device": "S1_1",
+              "instance": "XMS1_1"
+            }
+          }
+        ]
+      },
+      "layout": {
+        "circuit": "gc3t_lv_4x4",
+        "class": "nfet",
+        "name": "$12",
+        "members": [
+          {
+            "name": "$12",
+            "class": "nfet",
+            "placement": {
+              "cell": "gc3t_lv_4x4",
+              "instance_path": [],
+              "x_um": 1.69,
+              "y_um": 2.095
+            },
+            "source": {
+              "circuit": "gc3t_lv_4x4",
+              "device": "$12",
+              "instance": null
+            }
+          }
+        ]
+      }
+    },
+    {
+      "reference": {
+        "circuit": "GC3T_LV_4X4",
+        "class": "NFET",
+        "name": "S1_2",
+        "members": [
+          {
+            "name": "S1_2",
+            "class": "NFET",
+            "placement": null,
+            "source": {
+              "circuit": "GC3T_LV_4X4",
+              "device": "S1_2",
+              "instance": "XMS1_2"
+            }
+          }
+        ]
+      },
+      "layout": {
+        "circuit": "gc3t_lv_4x4",
+        "class": "nfet",
+        "name": "$16",
+        "members": [
+          {
+            "name": "$16",
+            "class": "nfet",
+            "placement": {
+              "cell": "gc3t_lv_4x4",
+              "instance_path": [],
+              "x_um": 2.72,
+              "y_um": 2.095
+            },
+            "source": {
+              "circuit": "gc3t_lv_4x4",
+              "device": "$16",
+              "instance": null
+            }
+          }
+        ]
+      }
+    },
+    {
+      "reference": {
+        "circuit": "GC3T_LV_4X4",
+        "class": "NFET",
+        "name": "S1_3",
+        "members": [
+          {
+            "name": "S1_3",
+            "class": "NFET",
+            "placement": null,
+            "source": {
+              "circuit": "GC3T_LV_4X4",
+              "device": "S1_3",
+              "instance": "XMS1_3"
+            }
+          }
+        ]
+      },
+      "layout": {
+        "circuit": "gc3t_lv_4x4",
+        "class": "nfet",
+        "name": "$20",
+        "members": [
+          {
+            "name": "$20",
+            "class": "nfet",
+            "placement": {
+              "cell": "gc3t_lv_4x4",
+              "instance_path": [],
+              "x_um": 3.75,
+              "y_um": 2.095
+            },
+            "source": {
+              "circuit": "gc3t_lv_4x4",
+              "device": "$20",
+              "instance": null
+            }
+          }
+        ]
+      }
+    },
+    {
+      "reference": {
+        "circuit": "GC3T_LV_4X4",
+        "class": "NFET",
+        "name": "S2_0",
+        "members": [
+          {
+            "name": "S2_0",
+            "class": "NFET",
+            "placement": null,
+            "source": {
+              "circuit": "GC3T_LV_4X4",
+              "device": "S2_0",
+              "instance": "XMS2_0"
+            }
+          }
+        ]
+      },
+      "layout": {
+        "circuit": "gc3t_lv_4x4",
+        "class": "nfet",
+        "name": "$29",
+        "members": [
+          {
+            "name": "$29",
+            "class": "nfet",
+            "placement": {
+              "cell": "gc3t_lv_4x4",
+              "instance_path": [],
+              "x_um": 0.66,
+              "y_um": 4.025
+            },
+            "source": {
+              "circuit": "gc3t_lv_4x4",
+              "device": "$29",
+              "instance": null
+            }
+          }
+        ]
+      }
+    },
+    {
+      "reference": {
+        "circuit": "GC3T_LV_4X4",
+        "class": "NFET",
+        "name": "S2_1",
+        "members": [
+          {
+            "name": "S2_1",
+            "class": "NFET",
+            "placement": null,
+            "source": {
+              "circuit": "GC3T_LV_4X4",
+              "device": "S2_1",
+              "instance": "XMS2_1"
+            }
+          }
+        ]
+      },
+      "layout": {
+        "circuit": "gc3t_lv_4x4",
+        "class": "nfet",
+        "name": "$33",
+        "members": [
+          {
+            "name": "$33",
+            "class": "nfet",
+            "placement": {
+              "cell": "gc3t_lv_4x4",
+              "instance_path": [],
+              "x_um": 1.69,
+              "y_um": 4.025
+            },
+            "source": {
+              "circuit": "gc3t_lv_4x4",
+              "device": "$33",
+              "instance": null
+            }
+          }
+        ]
+      }
+    },
+    {
+      "reference": {
+        "circuit": "GC3T_LV_4X4",
+        "class": "NFET",
+        "name": "S2_2",
+        "members": [
+          {
+            "name": "S2_2",
+            "class": "NFET",
+            "placement": null,
+            "source": {
+              "circuit": "GC3T_LV_4X4",
+              "device": "S2_2",
+              "instance": "XMS2_2"
+            }
+          }
+        ]
+      },
+      "layout": {
+        "circuit": "gc3t_lv_4x4",
+        "class": "nfet",
+        "name": "$37",
+        "members": [
+          {
+            "name": "$37",
+            "class": "nfet",
+            "placement": {
+              "cell": "gc3t_lv_4x4",
+              "instance_path": [],
+              "x_um": 2.72,
+              "y_um": 4.025
+            },
+            "source": {
+              "circuit": "gc3t_lv_4x4",
+              "device": "$37",
+              "instance": null
+            }
+          }
+        ]
+      }
+    },
+    {
+      "reference": {
+        "circuit": "GC3T_LV_4X4",
+        "class": "NFET",
+        "name": "S2_3",
+        "members": [
+          {
+            "name": "S2_3",
+            "class": "NFET",
+            "placement": null,
+            "source": {
+              "circuit": "GC3T_LV_4X4",
+              "device": "S2_3",
+              "instance": "XMS2_3"
+            }
+          }
+        ]
+      },
+      "layout": {
+        "circuit": "gc3t_lv_4x4",
+        "class": "nfet",
+        "name": "$41",
+        "members": [
+          {
+            "name": "$41",
+            "class": "nfet",
+            "placement": {
+              "cell": "gc3t_lv_4x4",
+              "instance_path": [],
+              "x_um": 3.75,
+              "y_um": 4.025
+            },
+            "source": {
+              "circuit": "gc3t_lv_4x4",
+              "device": "$41",
+              "instance": null
+            }
+          }
+        ]
+      }
+    },
+    {
+      "reference": {
+        "circuit": "GC3T_LV_4X4",
+        "class": "NFET",
+        "name": "S3_0",
+        "members": [
+          {
+            "name": "S3_0",
+            "class": "NFET",
+            "placement": null,
+            "source": {
+              "circuit": "GC3T_LV_4X4",
+              "device": "S3_0",
+              "instance": "XMS3_0"
+            }
+          }
+        ]
+      },
+      "layout": {
+        "circuit": "gc3t_lv_4x4",
+        "class": "nfet",
+        "name": "$32",
+        "members": [
+          {
+            "name": "$32",
+            "class": "nfet",
+            "placement": {
+              "cell": "gc3t_lv_4x4",
+              "instance_path": [],
+              "x_um": 0.66,
+              "y_um": 5.155
+            },
+            "source": {
+              "circuit": "gc3t_lv_4x4",
+              "device": "$32",
+              "instance": null
+            }
+          }
+        ]
+      }
+    },
+    {
+      "reference": {
+        "circuit": "GC3T_LV_4X4",
+        "class": "NFET",
+        "name": "S3_1",
+        "members": [
+          {
+            "name": "S3_1",
+            "class": "NFET",
+            "placement": null,
+            "source": {
+              "circuit": "GC3T_LV_4X4",
+              "device": "S3_1",
+              "instance": "XMS3_1"
+            }
+          }
+        ]
+      },
+      "layout": {
+        "circuit": "gc3t_lv_4x4",
+        "class": "nfet",
+        "name": "$36",
+        "members": [
+          {
+            "name": "$36",
+            "class": "nfet",
+            "placement": {
+              "cell": "gc3t_lv_4x4",
+              "instance_path": [],
+              "x_um": 1.69,
+              "y_um": 5.155
+            },
+            "source": {
+              "circuit": "gc3t_lv_4x4",
+              "device": "$36",
+              "instance": null
+            }
+          }
+        ]
+      }
+    },
+    {
+      "reference": {
+        "circuit": "GC3T_LV_4X4",
+        "class": "NFET",
+        "name": "S3_2",
+        "members": [
+          {
+            "name": "S3_2",
+            "class": "NFET",
+            "placement": null,
+            "source": {
+              "circuit": "GC3T_LV_4X4",
+              "device": "S3_2",
+              "instance": "XMS3_2"
+            }
+          }
+        ]
+      },
+      "layout": {
+        "circuit": "gc3t_lv_4x4",
+        "class": "nfet",
+        "name": "$40",
+        "members": [
+          {
+            "name": "$40",
+            "class": "nfet",
+            "placement": {
+              "cell": "gc3t_lv_4x4",
+              "instance_path": [],
+              "x_um": 2.72,
+              "y_um": 5.155
+            },
+            "source": {
+              "circuit": "gc3t_lv_4x4",
+              "device": "$40",
+              "instance": null
+            }
+          }
+        ]
+      }
+    },
+    {
+      "reference": {
+        "circuit": "GC3T_LV_4X4",
+        "class": "NFET",
+        "name": "S3_3",
+        "members": [
+          {
+            "name": "S3_3",
+            "class": "NFET",
+            "placement": null,
+            "source": {
+              "circuit": "GC3T_LV_4X4",
+              "device": "S3_3",
+              "instance": "XMS3_3"
+            }
+          }
+        ]
+      },
+      "layout": {
+        "circuit": "gc3t_lv_4x4",
+        "class": "nfet",
+        "name": "$44",
+        "members": [
+          {
+            "name": "$44",
+            "class": "nfet",
+            "placement": {
+              "cell": "gc3t_lv_4x4",
+              "instance_path": [],
+              "x_um": 3.75,
+              "y_um": 5.155
+            },
+            "source": {
+              "circuit": "gc3t_lv_4x4",
+              "device": "$44",
+              "instance": null
+            }
+          }
+        ]
+      }
+    },
+    {
+      "reference": {
+        "circuit": "GC3T_LV_4X4",
+        "class": "NFET",
+        "name": "W0_0",
+        "members": [
+          {
+            "name": "W0_0",
+            "class": "NFET",
+            "placement": null,
+            "source": {
+              "circuit": "GC3T_LV_4X4",
+              "device": "W0_0",
+              "instance": "XMW0_0"
+            }
+          }
+        ]
+      },
+      "layout": {
+        "circuit": "gc3t_lv_4x4",
+        "class": "nfet",
+        "name": "$1",
+        "members": [
+          {
+            "name": "$1",
+            "class": "nfet",
+            "placement": {
+              "cell": "gc3t_lv_4x4",
+              "instance_path": [],
+              "x_um": 0.15,
+              "y_um": 0.255
+            },
+            "source": {
+              "circuit": "gc3t_lv_4x4",
+              "device": "$1",
+              "instance": null
+            }
+          }
+        ]
+      }
+    },
+    {
+      "reference": {
+        "circuit": "GC3T_LV_4X4",
+        "class": "NFET",
+        "name": "W0_1",
+        "members": [
+          {
+            "name": "W0_1",
+            "class": "NFET",
+            "placement": null,
+            "source": {
+              "circuit": "GC3T_LV_4X4",
+              "device": "W0_1",
+              "instance": "XMW0_1"
+            }
+          }
+        ]
+      },
+      "layout": {
+        "circuit": "gc3t_lv_4x4",
+        "class": "nfet",
+        "name": "$2",
+        "members": [
+          {
+            "name": "$2",
+            "class": "nfet",
+            "placement": {
+              "cell": "gc3t_lv_4x4",
+              "instance_path": [],
+              "x_um": 1.18,
+              "y_um": 0.255
+            },
+            "source": {
+              "circuit": "gc3t_lv_4x4",
+              "device": "$2",
+              "instance": null
+            }
+          }
+        ]
+      }
+    },
+    {
+      "reference": {
+        "circuit": "GC3T_LV_4X4",
+        "class": "NFET",
+        "name": "W0_2",
+        "members": [
+          {
+            "name": "W0_2",
+            "class": "NFET",
+            "placement": null,
+            "source": {
+              "circuit": "GC3T_LV_4X4",
+              "device": "W0_2",
+              "instance": "XMW0_2"
+            }
+          }
+        ]
+      },
+      "layout": {
+        "circuit": "gc3t_lv_4x4",
+        "class": "nfet",
+        "name": "$3",
+        "members": [
+          {
+            "name": "$3",
+            "class": "nfet",
+            "placement": {
+              "cell": "gc3t_lv_4x4",
+              "instance_path": [],
+              "x_um": 2.21,
+              "y_um": 0.255
+            },
+            "source": {
+              "circuit": "gc3t_lv_4x4",
+              "device": "$3",
+              "instance": null
+            }
+          }
+        ]
+      }
+    },
+    {
+      "reference": {
+        "circuit": "GC3T_LV_4X4",
+        "class": "NFET",
+        "name": "W0_3",
+        "members": [
+          {
+            "name": "W0_3",
+            "class": "NFET",
+            "placement": null,
+            "source": {
+              "circuit": "GC3T_LV_4X4",
+              "device": "W0_3",
+              "instance": "XMW0_3"
+            }
+          }
+        ]
+      },
+      "layout": {
+        "circuit": "gc3t_lv_4x4",
+        "class": "nfet",
+        "name": "$4",
+        "members": [
+          {
+            "name": "$4",
+            "class": "nfet",
+            "placement": {
+              "cell": "gc3t_lv_4x4",
+              "instance_path": [],
+              "x_um": 3.24,
+              "y_um": 0.255
+            },
+            "source": {
+              "circuit": "gc3t_lv_4x4",
+              "device": "$4",
+              "instance": null
+            }
+          }
+        ]
+      }
+    },
+    {
+      "reference": {
+        "circuit": "GC3T_LV_4X4",
+        "class": "NFET",
+        "name": "W1_0",
+        "members": [
+          {
+            "name": "W1_0",
+            "class": "NFET",
+            "placement": null,
+            "source": {
+              "circuit": "GC3T_LV_4X4",
+              "device": "W1_0",
+              "instance": "XMW1_0"
+            }
+          }
+        ]
+      },
+      "layout": {
+        "circuit": "gc3t_lv_4x4",
+        "class": "nfet",
+        "name": "$21",
+        "members": [
+          {
+            "name": "$21",
+            "class": "nfet",
+            "placement": {
+              "cell": "gc3t_lv_4x4",
+              "instance_path": [],
+              "x_um": 0.15,
+              "y_um": 2.805
+            },
+            "source": {
+              "circuit": "gc3t_lv_4x4",
+              "device": "$21",
+              "instance": null
+            }
+          }
+        ]
+      }
+    },
+    {
+      "reference": {
+        "circuit": "GC3T_LV_4X4",
+        "class": "NFET",
+        "name": "W1_1",
+        "members": [
+          {
+            "name": "W1_1",
+            "class": "NFET",
+            "placement": null,
+            "source": {
+              "circuit": "GC3T_LV_4X4",
+              "device": "W1_1",
+              "instance": "XMW1_1"
+            }
+          }
+        ]
+      },
+      "layout": {
+        "circuit": "gc3t_lv_4x4",
+        "class": "nfet",
+        "name": "$23",
+        "members": [
+          {
+            "name": "$23",
+            "class": "nfet",
+            "placement": {
+              "cell": "gc3t_lv_4x4",
+              "instance_path": [],
+              "x_um": 1.18,
+              "y_um": 2.805
+            },
+            "source": {
+              "circuit": "gc3t_lv_4x4",
+              "device": "$23",
+              "instance": null
+            }
+          }
+        ]
+      }
+    },
+    {
+      "reference": {
+        "circuit": "GC3T_LV_4X4",
+        "class": "NFET",
+        "name": "W1_2",
+        "members": [
+          {
+            "name": "W1_2",
+            "class": "NFET",
+            "placement": null,
+            "source": {
+              "circuit": "GC3T_LV_4X4",
+              "device": "W1_2",
+              "instance": "XMW1_2"
+            }
+          }
+        ]
+      },
+      "layout": {
+        "circuit": "gc3t_lv_4x4",
+        "class": "nfet",
+        "name": "$25",
+        "members": [
+          {
+            "name": "$25",
+            "class": "nfet",
+            "placement": {
+              "cell": "gc3t_lv_4x4",
+              "instance_path": [],
+              "x_um": 2.21,
+              "y_um": 2.805
+            },
+            "source": {
+              "circuit": "gc3t_lv_4x4",
+              "device": "$25",
+              "instance": null
+            }
+          }
+        ]
+      }
+    },
+    {
+      "reference": {
+        "circuit": "GC3T_LV_4X4",
+        "class": "NFET",
+        "name": "W1_3",
+        "members": [
+          {
+            "name": "W1_3",
+            "class": "NFET",
+            "placement": null,
+            "source": {
+              "circuit": "GC3T_LV_4X4",
+              "device": "W1_3",
+              "instance": "XMW1_3"
+            }
+          }
+        ]
+      },
+      "layout": {
+        "circuit": "gc3t_lv_4x4",
+        "class": "nfet",
+        "name": "$27",
+        "members": [
+          {
+            "name": "$27",
+            "class": "nfet",
+            "placement": {
+              "cell": "gc3t_lv_4x4",
+              "instance_path": [],
+              "x_um": 3.24,
+              "y_um": 2.805
+            },
+            "source": {
+              "circuit": "gc3t_lv_4x4",
+              "device": "$27",
+              "instance": null
+            }
+          }
+        ]
+      }
+    },
+    {
+      "reference": {
+        "circuit": "GC3T_LV_4X4",
+        "class": "NFET",
+        "name": "W2_0",
+        "members": [
+          {
+            "name": "W2_0",
+            "class": "NFET",
+            "placement": null,
+            "source": {
+              "circuit": "GC3T_LV_4X4",
+              "device": "W2_0",
+              "instance": "XMW2_0"
+            }
+          }
+        ]
+      },
+      "layout": {
+        "circuit": "gc3t_lv_4x4",
+        "class": "nfet",
+        "name": "$22",
+        "members": [
+          {
+            "name": "$22",
+            "class": "nfet",
+            "placement": {
+              "cell": "gc3t_lv_4x4",
+              "instance_path": [],
+              "x_um": 0.15,
+              "y_um": 3.315
+            },
+            "source": {
+              "circuit": "gc3t_lv_4x4",
+              "device": "$22",
+              "instance": null
+            }
+          }
+        ]
+      }
+    },
+    {
+      "reference": {
+        "circuit": "GC3T_LV_4X4",
+        "class": "NFET",
+        "name": "W2_1",
+        "members": [
+          {
+            "name": "W2_1",
+            "class": "NFET",
+            "placement": null,
+            "source": {
+              "circuit": "GC3T_LV_4X4",
+              "device": "W2_1",
+              "instance": "XMW2_1"
+            }
+          }
+        ]
+      },
+      "layout": {
+        "circuit": "gc3t_lv_4x4",
+        "class": "nfet",
+        "name": "$24",
+        "members": [
+          {
+            "name": "$24",
+            "class": "nfet",
+            "placement": {
+              "cell": "gc3t_lv_4x4",
+              "instance_path": [],
+              "x_um": 1.18,
+              "y_um": 3.315
+            },
+            "source": {
+              "circuit": "gc3t_lv_4x4",
+              "device": "$24",
+              "instance": null
+            }
+          }
+        ]
+      }
+    },
+    {
+      "reference": {
+        "circuit": "GC3T_LV_4X4",
+        "class": "NFET",
+        "name": "W2_2",
+        "members": [
+          {
+            "name": "W2_2",
+            "class": "NFET",
+            "placement": null,
+            "source": {
+              "circuit": "GC3T_LV_4X4",
+              "device": "W2_2",
+              "instance": "XMW2_2"
+            }
+          }
+        ]
+      },
+      "layout": {
+        "circuit": "gc3t_lv_4x4",
+        "class": "nfet",
+        "name": "$26",
+        "members": [
+          {
+            "name": "$26",
+            "class": "nfet",
+            "placement": {
+              "cell": "gc3t_lv_4x4",
+              "instance_path": [],
+              "x_um": 2.21,
+              "y_um": 3.315
+            },
+            "source": {
+              "circuit": "gc3t_lv_4x4",
+              "device": "$26",
+              "instance": null
+            }
+          }
+        ]
+      }
+    },
+    {
+      "reference": {
+        "circuit": "GC3T_LV_4X4",
+        "class": "NFET",
+        "name": "W2_3",
+        "members": [
+          {
+            "name": "W2_3",
+            "class": "NFET",
+            "placement": null,
+            "source": {
+              "circuit": "GC3T_LV_4X4",
+              "device": "W2_3",
+              "instance": "XMW2_3"
+            }
+          }
+        ]
+      },
+      "layout": {
+        "circuit": "gc3t_lv_4x4",
+        "class": "nfet",
+        "name": "$28",
+        "members": [
+          {
+            "name": "$28",
+            "class": "nfet",
+            "placement": {
+              "cell": "gc3t_lv_4x4",
+              "instance_path": [],
+              "x_um": 3.24,
+              "y_um": 3.315
+            },
+            "source": {
+              "circuit": "gc3t_lv_4x4",
+              "device": "$28",
+              "instance": null
+            }
+          }
+        ]
+      }
+    },
+    {
+      "reference": {
+        "circuit": "GC3T_LV_4X4",
+        "class": "NFET",
+        "name": "W3_0",
+        "members": [
+          {
+            "name": "W3_0",
+            "class": "NFET",
+            "placement": null,
+            "source": {
+              "circuit": "GC3T_LV_4X4",
+              "device": "W3_0",
+              "instance": "XMW3_0"
+            }
+          }
+        ]
+      },
+      "layout": {
+        "circuit": "gc3t_lv_4x4",
+        "class": "nfet",
+        "name": "$45",
+        "members": [
+          {
+            "name": "$45",
+            "class": "nfet",
+            "placement": {
+              "cell": "gc3t_lv_4x4",
+              "instance_path": [],
+              "x_um": 0.15,
+              "y_um": 5.865
+            },
+            "source": {
+              "circuit": "gc3t_lv_4x4",
+              "device": "$45",
+              "instance": null
+            }
+          }
+        ]
+      }
+    },
+    {
+      "reference": {
+        "circuit": "GC3T_LV_4X4",
+        "class": "NFET",
+        "name": "W3_1",
+        "members": [
+          {
+            "name": "W3_1",
+            "class": "NFET",
+            "placement": null,
+            "source": {
+              "circuit": "GC3T_LV_4X4",
+              "device": "W3_1",
+              "instance": "XMW3_1"
+            }
+          }
+        ]
+      },
+      "layout": {
+        "circuit": "gc3t_lv_4x4",
+        "class": "nfet",
+        "name": "$46",
+        "members": [
+          {
+            "name": "$46",
+            "class": "nfet",
+            "placement": {
+              "cell": "gc3t_lv_4x4",
+              "instance_path": [],
+              "x_um": 1.18,
+              "y_um": 5.865
+            },
+            "source": {
+              "circuit": "gc3t_lv_4x4",
+              "device": "$46",
+              "instance": null
+            }
+          }
+        ]
+      }
+    },
+    {
+      "reference": {
+        "circuit": "GC3T_LV_4X4",
+        "class": "NFET",
+        "name": "W3_2",
+        "members": [
+          {
+            "name": "W3_2",
+            "class": "NFET",
+            "placement": null,
+            "source": {
+              "circuit": "GC3T_LV_4X4",
+              "device": "W3_2",
+              "instance": "XMW3_2"
+            }
+          }
+        ]
+      },
+      "layout": {
+        "circuit": "gc3t_lv_4x4",
+        "class": "nfet",
+        "name": "$47",
+        "members": [
+          {
+            "name": "$47",
+            "class": "nfet",
+            "placement": {
+              "cell": "gc3t_lv_4x4",
+              "instance_path": [],
+              "x_um": 2.21,
+              "y_um": 5.865
+            },
+            "source": {
+              "circuit": "gc3t_lv_4x4",
+              "device": "$47",
+              "instance": null
+            }
+          }
+        ]
+      }
+    },
+    {
+      "reference": {
+        "circuit": "GC3T_LV_4X4",
+        "class": "NFET",
+        "name": "W3_3",
+        "members": [
+          {
+            "name": "W3_3",
+            "class": "NFET",
+            "placement": null,
+            "source": {
+              "circuit": "GC3T_LV_4X4",
+              "device": "W3_3",
+              "instance": "XMW3_3"
+            }
+          }
+        ]
+      },
+      "layout": {
+        "circuit": "gc3t_lv_4x4",
+        "class": "nfet",
+        "name": "$48",
+        "members": [
+          {
+            "name": "$48",
+            "class": "nfet",
+            "placement": {
+              "cell": "gc3t_lv_4x4",
+              "instance_path": [],
+              "x_um": 3.24,
+              "y_um": 5.865
+            },
+            "source": {
+              "circuit": "gc3t_lv_4x4",
+              "device": "$48",
+              "instance": null
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "timing": {
+    "stages": {
+      "extract_layout": 0.024,
+      "reference_preparation": 0.007,
+      "netlist_preparation": 0.0,
+      "compare": 0.01
+    },
+    "total_seconds": 0.095,
+    "unattributed_seconds": 0.054,
+    "extract_layout": {
+      "stages": {
+        "read_layout": 0.002,
+        "l2n_extract_netlist": 0.003,
+        "region_preparation": 0.01,
+        "netlist_postprocess": 0.008,
+        "device_extraction": 0.0,
+        "diagnostics": 0.0,
+        "unsupported_devices": 0.0,
+        "unmodeled_marker_diagnostic": 0.0,
+        "extract_layout": 0.001
+      },
+      "total_seconds": 0.024,
+      "unattributed_seconds": 0.0
+    }
+  }
+}

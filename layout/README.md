@@ -34,6 +34,7 @@ The area comparison uses tapped 32×32 layouts. The capacitance comparison
 uses the four interior bits of each 4×4 tile. See the extraction limits in
 the record before using the values in simulation.
 
-The [corrected record](records/20261230-180230-d5e2b66/summary.md) supersedes
-the initial comparison with verified tap spacing and explicit SN–WBL
-extraction coverage.
+The [latest record](records/20261230-193807-57914d0/summary.md) reports the gate-area
+contribution included in the stock Magic total, exercises strict LVS terminal counts,
+and describes the limits of the klt estimates. It includes the verified tap spacing
+and SN–WBL coverage from the previous comparison.
