@@ -66,7 +66,8 @@ def klt_json(args, out: Path, ok=(0,)):
 
 
 def bad_fixture(path: Path) -> None:
-    """Known-bad layout: Metal1 0.10 apart (M1.b) and a 0.10 wide line (M1.a)."""
+    """Known-bad layout: Metal1 0.10 apart (M1.b), a 0.10 wide line (M1.a) and a
+    contact 0.04 from a gate (Cnt.f, which only the maximal deck checks)."""
     ly = kdb.Layout()
     ly.dbu = 0.001
     top = ly.create_cell("drc_negative_control")
@@ -74,6 +75,10 @@ def bad_fixture(path: Path) -> None:
     for x in (0.0, 0.30):
         top.shapes(m1).insert(kdb.DBox(x, 0.0, x + 0.20, 2.0))
     top.shapes(m1).insert(kdb.DBox(1.0, 0.0, 1.10, 2.0))
+    for layer, b in ((gen.ACTIV, kdb.DBox(3.0, 0.0, 3.30, 1.0)),
+                     (gen.GATPOLY, kdb.DBox(2.8, 0.40, 3.50, 0.53)),
+                     (gen.CONT, kdb.DBox(3.07, 0.20, 3.23, 0.36))):
+        top.shapes(ly.layer(*layer)).insert(b)
     gen.write_gds(ly, path)
 
 
