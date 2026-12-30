@@ -1,0 +1,352 @@
+{
+ "commit": "1c07751",
+ "created_utc": "2026-12-30T21:42:40.904522+00:00",
+ "samples": 24,
+ "seed": 20261230,
+ "threshold_v": 0.1,
+ "threshold_status": "provisional",
+ "read_times_s": [
+  1e-08,
+  4e-08,
+  1e-07,
+  3e-07,
+  1e-06,
+  3e-06,
+  1e-05,
+  3e-05,
+  0.0001,
+  0.0003,
+  0.001,
+  0.003,
+  0.01,
+  0.03,
+  0.1
+ ],
+ "sense_delays_s": [
+  1e-09,
+  4e-09,
+  1.6e-08
+ ],
+ "osdi_sha256": "2e4299c4683997e26469410dc1ab36b02ced924b1ac0972d6c4eae360e1fc796",
+ "soa_limits_v": {
+  "sg13_lv_nmos": 1.65,
+  "sg13_hv_nmos": 3.3
+ },
+ "soa_violations": 5358,
+ "errors": [],
+ "request_template": {
+  "netlist": "gc2t_lv_1.08v.cir",
+  "engine": "ngspice",
+  "models": {
+   "pdk": "ihp-sg13g2",
+   "lib": "libs.tech/ngspice/models/cornerMOSlv.lib"
+  },
+  "corners": {
+   "process": [
+    {
+     "name": "mos_tt",
+     "sections": [
+      "mos_tt_mismatch",
+      {
+       "lib": "libs.tech/ngspice/models/cornerMOShv.lib",
+       "section": "mos_tt_mismatch"
+      }
+     ]
+    },
+    {
+     "name": "mos_ss",
+     "sections": [
+      "mos_ss_mismatch",
+      {
+       "lib": "libs.tech/ngspice/models/cornerMOShv.lib",
+       "section": "mos_ss_mismatch"
+      }
+     ]
+    },
+    {
+     "name": "mos_ff",
+     "sections": [
+      "mos_ff_mismatch",
+      {
+       "lib": "libs.tech/ngspice/models/cornerMOShv.lib",
+       "section": "mos_ff_mismatch"
+      }
+     ]
+    },
+    {
+     "name": "mos_sf",
+     "sections": [
+      "mos_sf_mismatch",
+      {
+       "lib": "libs.tech/ngspice/models/cornerMOShv.lib",
+       "section": "mos_sf_mismatch"
+      }
+     ]
+    },
+    {
+     "name": "mos_fs",
+     "sections": [
+      "mos_fs_mismatch",
+      {
+       "lib": "libs.tech/ngspice/models/cornerMOShv.lib",
+       "section": "mos_fs_mismatch"
+      }
+     ]
+    }
+   ],
+   "temperature_c": [
+    -40,
+    27,
+    125
+   ]
+  },
+  "monte_carlo": {
+   "n": 24,
+   "seed": 20261230,
+   "vary": "mismatch",
+   "seed_scope": "point"
+  },
+  "analysis": {
+   "kind": "tran",
+   "args": "1n 0.100000038 0 0.001"
+  },
+  "options": {
+   "osdi_preload": [
+    "$PDK_ROOT/ihp-sg13g2/libs.tech/ngspice/osdi/psp103.osdi"
+   ],
+   "keep_artifacts": false,
+   "stage_model_inputs": true,
+   "timeout_s": 900
+  },
+  "batch": {
+   "capacity_wait_s": 600
+  }
+ },
+ "runs": {
+  "gc2t_lv_1.08v": {
+   "job_id": "klt-sim-6f2ea112787896dc651798a4635e",
+   "engine": "ngspice-47",
+   "ngspice_binary_sha256": "8b94cdad49b3cf0e3ff5ce20421ac44e9051e6aa4f1756d1d6144542ac3aaa3c",
+   "runner_klt": "0.10.9",
+   "client_klt": "0.10.17.dev609+g068168ed8d3f",
+   "netlist_sha256": "cea3ade086027ebe9921cf875e1059fea61b250c34f5b7bd2529e1845d231e53",
+   "request_identity": "sha256:b1cb7766100bde4db6dc977f077efd2f6958cebfb53713b7f8f03547067a872f",
+   "models": {
+    "cornerMOSlv.lib": "03d505847c880d233b341be115a1e5460edf4d8e9b3e8a7df791a52fa4455d67",
+    "cornerMOShv.lib": "5a1f862dc304fdfe2fb9758b15d54809a688d83c3ce981dad2e8473b3e93481a",
+    "sg13g2_moslv_mod.lib": "124c48af28aee8f4788170b50dbb4d798e7d830c6bb37516f749e16f676fa9db",
+    "sg13g2_moslv_mismatch.lib": "2d3251e2d42eadb0f8af152a4915fdc60a68bceb95a2d17a52f90cfb34b7e63e",
+    "sg13g2_moslv_mod_mismatch.lib": "67672ffa1f224294a90270f687d11b804a24dbf268071c5cd98923ab1b3e2f84",
+    "sg13g2_moslv_stat.lib": "7f4cf8df714e327348ba3975a2630e9d7dd7ae1a7a88817df4890e82745f0f52",
+    "sg13g2_moshv_mod.lib": "d4b348b494998d7057bdde6fb111c60153d8b86175fafcfc6de461737e7a644b",
+    "sg13g2_svaricaphv_mod.lib": "1462f67e80da7f5fa6f6b51efb0eb0e4dc7ef2da28d8bfde95a19ce2a780580a",
+    "sg13g2_moshv_mismatch.lib": "2e9612bdb8252c281f422511039dc9b3ea983892aec89f8ef3361592e68fed09",
+    "sg13g2_moshv_mod_mismatch.lib": "be170c9619bed19215f7f7b55141e0869344874e3fcf7f30b2d2aa37659b1a0e",
+    "sg13g2_svaricaphv_mod_mismatch.lib": "16da7669ee7e963645a604f64770d2f8d871fa8483c34e3dddaa9fcf01c51f50",
+    "sg13g2_moshv_stat.lib": "cd30f22637e41fdbbaba506ebe0f17746b8438027e4651a7a87b241a39d68903",
+    "sg13g2_moslv_parm.lib": "cbf10b8453a18bb70b8ad0d6e40faa0937338e699b5460947a94900db6c92a6e",
+    "sg13g2_moshv_parm.lib": "eea5bbed39184cb1e2654ae29425a9ed6ee2f2341d6cb76c472591c75237bd35"
+   }
+  },
+  "gc2t_lv_1.20v": {
+   "job_id": "klt-sim-a39c85508f9bc2f9bafa47800638",
+   "engine": "ngspice-47",
+   "ngspice_binary_sha256": "8b94cdad49b3cf0e3ff5ce20421ac44e9051e6aa4f1756d1d6144542ac3aaa3c",
+   "runner_klt": "0.10.9",
+   "client_klt": "0.10.17.dev609+g068168ed8d3f",
+   "netlist_sha256": "5e65b5eb178bf59de5683e190c547e6bd208f413fd1b43fb912ffc2883956f5f",
+   "request_identity": "sha256:ab7747ab9875e38c3182c7eb85c791df75a5e80f457ed327c2a2065b0539b331",
+   "models": {
+    "cornerMOSlv.lib": "03d505847c880d233b341be115a1e5460edf4d8e9b3e8a7df791a52fa4455d67",
+    "cornerMOShv.lib": "5a1f862dc304fdfe2fb9758b15d54809a688d83c3ce981dad2e8473b3e93481a",
+    "sg13g2_moslv_mod.lib": "124c48af28aee8f4788170b50dbb4d798e7d830c6bb37516f749e16f676fa9db",
+    "sg13g2_moslv_mismatch.lib": "2d3251e2d42eadb0f8af152a4915fdc60a68bceb95a2d17a52f90cfb34b7e63e",
+    "sg13g2_moslv_mod_mismatch.lib": "67672ffa1f224294a90270f687d11b804a24dbf268071c5cd98923ab1b3e2f84",
+    "sg13g2_moslv_stat.lib": "7f4cf8df714e327348ba3975a2630e9d7dd7ae1a7a88817df4890e82745f0f52",
+    "sg13g2_moshv_mod.lib": "d4b348b494998d7057bdde6fb111c60153d8b86175fafcfc6de461737e7a644b",
+    "sg13g2_svaricaphv_mod.lib": "1462f67e80da7f5fa6f6b51efb0eb0e4dc7ef2da28d8bfde95a19ce2a780580a",
+    "sg13g2_moshv_mismatch.lib": "2e9612bdb8252c281f422511039dc9b3ea983892aec89f8ef3361592e68fed09",
+    "sg13g2_moshv_mod_mismatch.lib": "be170c9619bed19215f7f7b55141e0869344874e3fcf7f30b2d2aa37659b1a0e",
+    "sg13g2_svaricaphv_mod_mismatch.lib": "16da7669ee7e963645a604f64770d2f8d871fa8483c34e3dddaa9fcf01c51f50",
+    "sg13g2_moshv_stat.lib": "cd30f22637e41fdbbaba506ebe0f17746b8438027e4651a7a87b241a39d68903",
+    "sg13g2_moslv_parm.lib": "cbf10b8453a18bb70b8ad0d6e40faa0937338e699b5460947a94900db6c92a6e",
+    "sg13g2_moshv_parm.lib": "eea5bbed39184cb1e2654ae29425a9ed6ee2f2341d6cb76c472591c75237bd35"
+   }
+  },
+  "gc2t_lv_1.32v": {
+   "job_id": "klt-sim-a697fcfd9dc2787e0800c0340ce5",
+   "engine": "ngspice-47",
+   "ngspice_binary_sha256": "8b94cdad49b3cf0e3ff5ce20421ac44e9051e6aa4f1756d1d6144542ac3aaa3c",
+   "runner_klt": "0.10.9",
+   "client_klt": "0.10.17.dev609+g068168ed8d3f",
+   "netlist_sha256": "f057f9d4db9058815be80c5fa360d1c9f6e6f1384f82c98102e8ffa298ed1071",
+   "request_identity": "sha256:1c9c98811bd8de9f39db79cb2f9a29fb49d04360ee165d76c6371880c77efb6d",
+   "models": {
+    "cornerMOSlv.lib": "03d505847c880d233b341be115a1e5460edf4d8e9b3e8a7df791a52fa4455d67",
+    "cornerMOShv.lib": "5a1f862dc304fdfe2fb9758b15d54809a688d83c3ce981dad2e8473b3e93481a",
+    "sg13g2_moslv_mod.lib": "124c48af28aee8f4788170b50dbb4d798e7d830c6bb37516f749e16f676fa9db",
+    "sg13g2_moslv_mismatch.lib": "2d3251e2d42eadb0f8af152a4915fdc60a68bceb95a2d17a52f90cfb34b7e63e",
+    "sg13g2_moslv_mod_mismatch.lib": "67672ffa1f224294a90270f687d11b804a24dbf268071c5cd98923ab1b3e2f84",
+    "sg13g2_moslv_stat.lib": "7f4cf8df714e327348ba3975a2630e9d7dd7ae1a7a88817df4890e82745f0f52",
+    "sg13g2_moshv_mod.lib": "d4b348b494998d7057bdde6fb111c60153d8b86175fafcfc6de461737e7a644b",
+    "sg13g2_svaricaphv_mod.lib": "1462f67e80da7f5fa6f6b51efb0eb0e4dc7ef2da28d8bfde95a19ce2a780580a",
+    "sg13g2_moshv_mismatch.lib": "2e9612bdb8252c281f422511039dc9b3ea983892aec89f8ef3361592e68fed09",
+    "sg13g2_moshv_mod_mismatch.lib": "be170c9619bed19215f7f7b55141e0869344874e3fcf7f30b2d2aa37659b1a0e",
+    "sg13g2_svaricaphv_mod_mismatch.lib": "16da7669ee7e963645a604f64770d2f8d871fa8483c34e3dddaa9fcf01c51f50",
+    "sg13g2_moshv_stat.lib": "cd30f22637e41fdbbaba506ebe0f17746b8438027e4651a7a87b241a39d68903",
+    "sg13g2_moslv_parm.lib": "cbf10b8453a18bb70b8ad0d6e40faa0937338e699b5460947a94900db6c92a6e",
+    "sg13g2_moshv_parm.lib": "eea5bbed39184cb1e2654ae29425a9ed6ee2f2341d6cb76c472591c75237bd35"
+   }
+  },
+  "gc3t_lv_1.08v": {
+   "job_id": "klt-sim-60851eef6dbd17c5fe9dfdf5f80d",
+   "engine": "ngspice-47",
+   "ngspice_binary_sha256": "8b94cdad49b3cf0e3ff5ce20421ac44e9051e6aa4f1756d1d6144542ac3aaa3c",
+   "runner_klt": "0.10.9",
+   "client_klt": "0.10.17.dev609+g068168ed8d3f",
+   "netlist_sha256": "993365bc937b07daaaac3556be921564186055fe5ac6655ff5ccf251fb839df9",
+   "request_identity": "sha256:63d545319eef58a20d7a045b3a7494c1b5bfa42c9995b079e0d9497b6ef9862c",
+   "models": {
+    "cornerMOSlv.lib": "03d505847c880d233b341be115a1e5460edf4d8e9b3e8a7df791a52fa4455d67",
+    "cornerMOShv.lib": "5a1f862dc304fdfe2fb9758b15d54809a688d83c3ce981dad2e8473b3e93481a",
+    "sg13g2_moslv_mod.lib": "124c48af28aee8f4788170b50dbb4d798e7d830c6bb37516f749e16f676fa9db",
+    "sg13g2_moslv_mismatch.lib": "2d3251e2d42eadb0f8af152a4915fdc60a68bceb95a2d17a52f90cfb34b7e63e",
+    "sg13g2_moslv_mod_mismatch.lib": "67672ffa1f224294a90270f687d11b804a24dbf268071c5cd98923ab1b3e2f84",
+    "sg13g2_moslv_stat.lib": "7f4cf8df714e327348ba3975a2630e9d7dd7ae1a7a88817df4890e82745f0f52",
+    "sg13g2_moshv_mod.lib": "d4b348b494998d7057bdde6fb111c60153d8b86175fafcfc6de461737e7a644b",
+    "sg13g2_svaricaphv_mod.lib": "1462f67e80da7f5fa6f6b51efb0eb0e4dc7ef2da28d8bfde95a19ce2a780580a",
+    "sg13g2_moshv_mismatch.lib": "2e9612bdb8252c281f422511039dc9b3ea983892aec89f8ef3361592e68fed09",
+    "sg13g2_moshv_mod_mismatch.lib": "be170c9619bed19215f7f7b55141e0869344874e3fcf7f30b2d2aa37659b1a0e",
+    "sg13g2_svaricaphv_mod_mismatch.lib": "16da7669ee7e963645a604f64770d2f8d871fa8483c34e3dddaa9fcf01c51f50",
+    "sg13g2_moshv_stat.lib": "cd30f22637e41fdbbaba506ebe0f17746b8438027e4651a7a87b241a39d68903",
+    "sg13g2_moslv_parm.lib": "cbf10b8453a18bb70b8ad0d6e40faa0937338e699b5460947a94900db6c92a6e",
+    "sg13g2_moshv_parm.lib": "eea5bbed39184cb1e2654ae29425a9ed6ee2f2341d6cb76c472591c75237bd35"
+   }
+  },
+  "gc3t_lv_1.20v": {
+   "job_id": "klt-sim-7d8872161e1d803c878c23f96712",
+   "engine": "ngspice-47",
+   "ngspice_binary_sha256": "8b94cdad49b3cf0e3ff5ce20421ac44e9051e6aa4f1756d1d6144542ac3aaa3c",
+   "runner_klt": "0.10.9",
+   "client_klt": "0.10.17.dev609+g068168ed8d3f",
+   "netlist_sha256": "3ba98f775b5ef49e97aa363c7959fca1b8165a83a860f0f6433706e039cec093",
+   "request_identity": "sha256:e5550104d8580b945502a6cbb13328e59de52dd706ae3f23eb799f99ac45e93b",
+   "models": {
+    "cornerMOSlv.lib": "03d505847c880d233b341be115a1e5460edf4d8e9b3e8a7df791a52fa4455d67",
+    "cornerMOShv.lib": "5a1f862dc304fdfe2fb9758b15d54809a688d83c3ce981dad2e8473b3e93481a",
+    "sg13g2_moslv_mod.lib": "124c48af28aee8f4788170b50dbb4d798e7d830c6bb37516f749e16f676fa9db",
+    "sg13g2_moslv_mismatch.lib": "2d3251e2d42eadb0f8af152a4915fdc60a68bceb95a2d17a52f90cfb34b7e63e",
+    "sg13g2_moslv_mod_mismatch.lib": "67672ffa1f224294a90270f687d11b804a24dbf268071c5cd98923ab1b3e2f84",
+    "sg13g2_moslv_stat.lib": "7f4cf8df714e327348ba3975a2630e9d7dd7ae1a7a88817df4890e82745f0f52",
+    "sg13g2_moshv_mod.lib": "d4b348b494998d7057bdde6fb111c60153d8b86175fafcfc6de461737e7a644b",
+    "sg13g2_svaricaphv_mod.lib": "1462f67e80da7f5fa6f6b51efb0eb0e4dc7ef2da28d8bfde95a19ce2a780580a",
+    "sg13g2_moshv_mismatch.lib": "2e9612bdb8252c281f422511039dc9b3ea983892aec89f8ef3361592e68fed09",
+    "sg13g2_moshv_mod_mismatch.lib": "be170c9619bed19215f7f7b55141e0869344874e3fcf7f30b2d2aa37659b1a0e",
+    "sg13g2_svaricaphv_mod_mismatch.lib": "16da7669ee7e963645a604f64770d2f8d871fa8483c34e3dddaa9fcf01c51f50",
+    "sg13g2_moshv_stat.lib": "cd30f22637e41fdbbaba506ebe0f17746b8438027e4651a7a87b241a39d68903",
+    "sg13g2_moslv_parm.lib": "cbf10b8453a18bb70b8ad0d6e40faa0937338e699b5460947a94900db6c92a6e",
+    "sg13g2_moshv_parm.lib": "eea5bbed39184cb1e2654ae29425a9ed6ee2f2341d6cb76c472591c75237bd35"
+   }
+  },
+  "gc3t_lv_1.32v": {
+   "job_id": "klt-sim-e4e151c7dd7c6420f55e185ce91a",
+   "engine": "ngspice-47",
+   "ngspice_binary_sha256": "8b94cdad49b3cf0e3ff5ce20421ac44e9051e6aa4f1756d1d6144542ac3aaa3c",
+   "runner_klt": "0.10.9",
+   "client_klt": "0.10.17.dev609+g068168ed8d3f",
+   "netlist_sha256": "975d8bbcd6dc039e77195d1df520c99bec37b1231568ceabd54f538cefadd672",
+   "request_identity": "sha256:09cbf0ecfc06c9ba294f737b736a523606fe81da70ba7421460d6dac9128d26e",
+   "models": {
+    "cornerMOSlv.lib": "03d505847c880d233b341be115a1e5460edf4d8e9b3e8a7df791a52fa4455d67",
+    "cornerMOShv.lib": "5a1f862dc304fdfe2fb9758b15d54809a688d83c3ce981dad2e8473b3e93481a",
+    "sg13g2_moslv_mod.lib": "124c48af28aee8f4788170b50dbb4d798e7d830c6bb37516f749e16f676fa9db",
+    "sg13g2_moslv_mismatch.lib": "2d3251e2d42eadb0f8af152a4915fdc60a68bceb95a2d17a52f90cfb34b7e63e",
+    "sg13g2_moslv_mod_mismatch.lib": "67672ffa1f224294a90270f687d11b804a24dbf268071c5cd98923ab1b3e2f84",
+    "sg13g2_moslv_stat.lib": "7f4cf8df714e327348ba3975a2630e9d7dd7ae1a7a88817df4890e82745f0f52",
+    "sg13g2_moshv_mod.lib": "d4b348b494998d7057bdde6fb111c60153d8b86175fafcfc6de461737e7a644b",
+    "sg13g2_svaricaphv_mod.lib": "1462f67e80da7f5fa6f6b51efb0eb0e4dc7ef2da28d8bfde95a19ce2a780580a",
+    "sg13g2_moshv_mismatch.lib": "2e9612bdb8252c281f422511039dc9b3ea983892aec89f8ef3361592e68fed09",
+    "sg13g2_moshv_mod_mismatch.lib": "be170c9619bed19215f7f7b55141e0869344874e3fcf7f30b2d2aa37659b1a0e",
+    "sg13g2_svaricaphv_mod_mismatch.lib": "16da7669ee7e963645a604f64770d2f8d871fa8483c34e3dddaa9fcf01c51f50",
+    "sg13g2_moshv_stat.lib": "cd30f22637e41fdbbaba506ebe0f17746b8438027e4651a7a87b241a39d68903",
+    "sg13g2_moslv_parm.lib": "cbf10b8453a18bb70b8ad0d6e40faa0937338e699b5460947a94900db6c92a6e",
+    "sg13g2_moshv_parm.lib": "eea5bbed39184cb1e2654ae29425a9ed6ee2f2341d6cb76c472591c75237bd35"
+   }
+  },
+  "gc2t_hv_1.08v": {
+   "job_id": "klt-sim-3f75b63adbe04c532f9c1e4a0fac",
+   "engine": "ngspice-47",
+   "ngspice_binary_sha256": "8b94cdad49b3cf0e3ff5ce20421ac44e9051e6aa4f1756d1d6144542ac3aaa3c",
+   "runner_klt": "0.10.9",
+   "client_klt": "0.10.17.dev609+g068168ed8d3f",
+   "netlist_sha256": "fd21f44c1cd1f65448e5ff3f51885b239b462766c5bfffb1079c5080f540997e",
+   "request_identity": "sha256:e8399b213f06299be0c5b59f0b8ed795833be64d024c749349371f15ec0862f0",
+   "models": {
+    "cornerMOSlv.lib": "03d505847c880d233b341be115a1e5460edf4d8e9b3e8a7df791a52fa4455d67",
+    "cornerMOShv.lib": "5a1f862dc304fdfe2fb9758b15d54809a688d83c3ce981dad2e8473b3e93481a",
+    "sg13g2_moslv_mod.lib": "124c48af28aee8f4788170b50dbb4d798e7d830c6bb37516f749e16f676fa9db",
+    "sg13g2_moslv_mismatch.lib": "2d3251e2d42eadb0f8af152a4915fdc60a68bceb95a2d17a52f90cfb34b7e63e",
+    "sg13g2_moslv_mod_mismatch.lib": "67672ffa1f224294a90270f687d11b804a24dbf268071c5cd98923ab1b3e2f84",
+    "sg13g2_moslv_stat.lib": "7f4cf8df714e327348ba3975a2630e9d7dd7ae1a7a88817df4890e82745f0f52",
+    "sg13g2_moshv_mod.lib": "d4b348b494998d7057bdde6fb111c60153d8b86175fafcfc6de461737e7a644b",
+    "sg13g2_svaricaphv_mod.lib": "1462f67e80da7f5fa6f6b51efb0eb0e4dc7ef2da28d8bfde95a19ce2a780580a",
+    "sg13g2_moshv_mismatch.lib": "2e9612bdb8252c281f422511039dc9b3ea983892aec89f8ef3361592e68fed09",
+    "sg13g2_moshv_mod_mismatch.lib": "be170c9619bed19215f7f7b55141e0869344874e3fcf7f30b2d2aa37659b1a0e",
+    "sg13g2_svaricaphv_mod_mismatch.lib": "16da7669ee7e963645a604f64770d2f8d871fa8483c34e3dddaa9fcf01c51f50",
+    "sg13g2_moshv_stat.lib": "cd30f22637e41fdbbaba506ebe0f17746b8438027e4651a7a87b241a39d68903",
+    "sg13g2_moslv_parm.lib": "cbf10b8453a18bb70b8ad0d6e40faa0937338e699b5460947a94900db6c92a6e",
+    "sg13g2_moshv_parm.lib": "eea5bbed39184cb1e2654ae29425a9ed6ee2f2341d6cb76c472591c75237bd35"
+   }
+  },
+  "gc2t_hv_1.20v": {
+   "job_id": "klt-sim-75ffab6d60457eea17c1f2003946",
+   "engine": "ngspice-47",
+   "ngspice_binary_sha256": "8b94cdad49b3cf0e3ff5ce20421ac44e9051e6aa4f1756d1d6144542ac3aaa3c",
+   "runner_klt": "0.10.9",
+   "client_klt": "0.10.17.dev609+g068168ed8d3f",
+   "netlist_sha256": "117bc42df5ba4a1f464cf94d47eb7c83cb864bbe085eee8491c8849aa26b1eea",
+   "request_identity": "sha256:1162686b49e05888b54ff20f1344f0427cdf4b7bdcb615ae882cdfc46335f5ed",
+   "models": {
+    "cornerMOSlv.lib": "03d505847c880d233b341be115a1e5460edf4d8e9b3e8a7df791a52fa4455d67",
+    "cornerMOShv.lib": "5a1f862dc304fdfe2fb9758b15d54809a688d83c3ce981dad2e8473b3e93481a",
+    "sg13g2_moslv_mod.lib": "124c48af28aee8f4788170b50dbb4d798e7d830c6bb37516f749e16f676fa9db",
+    "sg13g2_moslv_mismatch.lib": "2d3251e2d42eadb0f8af152a4915fdc60a68bceb95a2d17a52f90cfb34b7e63e",
+    "sg13g2_moslv_mod_mismatch.lib": "67672ffa1f224294a90270f687d11b804a24dbf268071c5cd98923ab1b3e2f84",
+    "sg13g2_moslv_stat.lib": "7f4cf8df714e327348ba3975a2630e9d7dd7ae1a7a88817df4890e82745f0f52",
+    "sg13g2_moshv_mod.lib": "d4b348b494998d7057bdde6fb111c60153d8b86175fafcfc6de461737e7a644b",
+    "sg13g2_svaricaphv_mod.lib": "1462f67e80da7f5fa6f6b51efb0eb0e4dc7ef2da28d8bfde95a19ce2a780580a",
+    "sg13g2_moshv_mismatch.lib": "2e9612bdb8252c281f422511039dc9b3ea983892aec89f8ef3361592e68fed09",
+    "sg13g2_moshv_mod_mismatch.lib": "be170c9619bed19215f7f7b55141e0869344874e3fcf7f30b2d2aa37659b1a0e",
+    "sg13g2_svaricaphv_mod_mismatch.lib": "16da7669ee7e963645a604f64770d2f8d871fa8483c34e3dddaa9fcf01c51f50",
+    "sg13g2_moshv_stat.lib": "cd30f22637e41fdbbaba506ebe0f17746b8438027e4651a7a87b241a39d68903",
+    "sg13g2_moslv_parm.lib": "cbf10b8453a18bb70b8ad0d6e40faa0937338e699b5460947a94900db6c92a6e",
+    "sg13g2_moshv_parm.lib": "eea5bbed39184cb1e2654ae29425a9ed6ee2f2341d6cb76c472591c75237bd35"
+   }
+  },
+  "gc2t_hv_1.32v": {
+   "job_id": "klt-sim-75323d0bb5a611f11137d68a2826",
+   "engine": "ngspice-47",
+   "ngspice_binary_sha256": "8b94cdad49b3cf0e3ff5ce20421ac44e9051e6aa4f1756d1d6144542ac3aaa3c",
+   "runner_klt": "0.10.9",
+   "client_klt": "0.10.17.dev609+g068168ed8d3f",
+   "netlist_sha256": "fe200cd56d23f6a44c559c283f197c7233cb1a15f5b4c0223da62d6cfb2f26d4",
+   "request_identity": "sha256:af926397e4b364ef8a270cc44c8f6862ed4f3357b228079266499b85f0b608a9",
+   "models": {
+    "cornerMOSlv.lib": "03d505847c880d233b341be115a1e5460edf4d8e9b3e8a7df791a52fa4455d67",
+    "cornerMOShv.lib": "5a1f862dc304fdfe2fb9758b15d54809a688d83c3ce981dad2e8473b3e93481a",
+    "sg13g2_moslv_mod.lib": "124c48af28aee8f4788170b50dbb4d798e7d830c6bb37516f749e16f676fa9db",
+    "sg13g2_moslv_mismatch.lib": "2d3251e2d42eadb0f8af152a4915fdc60a68bceb95a2d17a52f90cfb34b7e63e",
+    "sg13g2_moslv_mod_mismatch.lib": "67672ffa1f224294a90270f687d11b804a24dbf268071c5cd98923ab1b3e2f84",
+    "sg13g2_moslv_stat.lib": "7f4cf8df714e327348ba3975a2630e9d7dd7ae1a7a88817df4890e82745f0f52",
+    "sg13g2_moshv_mod.lib": "d4b348b494998d7057bdde6fb111c60153d8b86175fafcfc6de461737e7a644b",
+    "sg13g2_svaricaphv_mod.lib": "1462f67e80da7f5fa6f6b51efb0eb0e4dc7ef2da28d8bfde95a19ce2a780580a",
+    "sg13g2_moshv_mismatch.lib": "2e9612bdb8252c281f422511039dc9b3ea983892aec89f8ef3361592e68fed09",
+    "sg13g2_moshv_mod_mismatch.lib": "be170c9619bed19215f7f7b55141e0869344874e3fcf7f30b2d2aa37659b1a0e",
+    "sg13g2_svaricaphv_mod_mismatch.lib": "16da7669ee7e963645a604f64770d2f8d871fa8483c34e3dddaa9fcf01c51f50",
+    "sg13g2_moshv_stat.lib": "cd30f22637e41fdbbaba506ebe0f17746b8438027e4651a7a87b241a39d68903",
+    "sg13g2_moslv_parm.lib": "cbf10b8453a18bb70b8ad0d6e40faa0937338e699b5460947a94900db6c92a6e",
+    "sg13g2_moshv_parm.lib": "eea5bbed39184cb1e2654ae29425a9ed6ee2f2341d6cb76c472591c75237bd35"
+   }
+  }
+ }
+}
