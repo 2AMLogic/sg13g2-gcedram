@@ -1,0 +1,623 @@
+{
+  "commit": "d5e2b66",
+  "created_utc": "20261230-180230",
+  "versions": {
+    "klt": "klt 0.10.17.dev548+gc7f6493f9973",
+    "klayout_application": "KLayout 0.30.12",
+    "klayout_python": "0.30.12",
+    "magic": "8.3.683",
+    "pdk": "ihp-sg13g2 0.3.0"
+  },
+  "sram_6t_reference_um2": {
+    "foundry_RM_IHPSG13": 3.5,
+    "sg13g2_sram_drawn": 10.346
+  },
+  "waivers": [],
+  "limitations": [
+    "klt (pinned sg13g2 deck) has no GatPoly, diffusion or contact capacitance, so its WWL and 3T RWL coupling is unreported (2AMLogic/klayout-tools#12312).",
+    "klt omits nonadjacent Metal1/Metal3 overlap for all three tiles. Reported SN\u2013WBL values cover only the deck's modeled terms (same-layer Metal1 in these tiles). The JSON includes the full-tile omitted overlap in um^2 under unmodelled_overlap_by_layer_pair, where 0/2 means Metal1/Metal3.",
+    "klt same-layer lateral coupling depends on polygon order and can drop one side (2AMLogic/klayout-tools#12311). Treat its values as lower bounds: the 2T 4x4 and 6x6 arrays disagree on RWL for otherwise identical bits (0.0402 vs 0.0213 fF).",
+    "magic (PDK ihp-sg13g2-extract.tech, default nominal style) adds GatPoly area, fringe, sidewall and overlap terms. It was not calibrated against a field solver or silicon.",
+    "Neither extractor computes contact (Cont) fringe or coupling, including the storage node's two contacts to nearby gates and contacts. Totals are therefore likely low by an unquantified amount.",
+    "FET gate, gate-overlap (including WWL to storage node through the write FET) and junction capacitance are not in these numbers; they belong to the device model. Poly-to-diffusion fringe next to a gate may overlap the model's terms, so check before adding both.",
+    "Nominal process only: no capacitance corners, temperature or mismatch.",
+    "PDK DRC: main and maximal decks on the extraction tiles. Density and antenna tables were not run.",
+    "The area layouts include substrate ties and line terminations. Wordline straps, routing between banks and periphery are excluded."
+  ],
+  "sram_marker_layer_used": false,
+  "unsplit_hv_control_lu_b_violations": 264,
+  "candidates": {
+    "gc2t_lv": {
+      "gds_sha256": "0eaebc50e5e703c605d950a855156ab8fc51f08861368e8a48678f5692444849",
+      "area": {
+        "pitch_um": [
+          1.03,
+          1.24
+        ],
+        "area_per_bit_um2": 1.2772000000000001,
+        "ratio": {
+          "foundry_RM_IHPSG13": 0.36491428571428575,
+          "sg13g2_sram_drawn": 0.12344867581674078
+        },
+        "area_per_bit_with_edges_32x32_um2": 1.3702,
+        "ratio_with_edges": {
+          "foundry_RM_IHPSG13": 0.3914859375,
+          "sg13g2_sram_drawn": 0.13243773257780783
+        },
+        "bank_count": 1,
+        "columns_per_bank": 32,
+        "tap_columns_per_bank": 2,
+        "gap_between_banks_um": 0.0,
+        "bbox_um": [
+          34.92,
+          40.18
+        ],
+        "gds_sha256": "e07abbea1ee74e02527a940ee87e3cbe95524ab9062e5198f9d10a75a3323936",
+        "drc_pdk_main": "clean"
+      },
+      "drc": {
+        "curated": "clean",
+        "pdk_main": "clean",
+        "pdk_maximal": "clean"
+      },
+      "lvs": "match (flavour and wiring negative controls mismatch)",
+      "klt": {
+        "command": "klt extract layout/bitcell/gc2t_lv_4x4.gds --deck sg13g2 --parasitics --critical-net-all",
+        "lateral_coupling": "computed",
+        "interior_bits_ff": {
+          "1,1": {
+            "to_substrate": 0.078145,
+            "WWL": null,
+            "RWL": 0.04024,
+            "WBL": 0.00862,
+            "RBL": 0.012011,
+            "neighbour_WWL": 0,
+            "neighbour_RWL": 0,
+            "neighbour_WBL": 0,
+            "neighbour_RBL": 0.007471,
+            "neighbour_SN": 0,
+            "other": 0,
+            "total": 0.146487
+          },
+          "1,2": {
+            "to_substrate": 0.078145,
+            "WWL": null,
+            "RWL": 0.04024,
+            "WBL": 0.00862,
+            "RBL": 0.012011,
+            "neighbour_WWL": 0,
+            "neighbour_RWL": 0,
+            "neighbour_WBL": 0,
+            "neighbour_RBL": 0.007471,
+            "neighbour_SN": 0,
+            "other": 0,
+            "total": 0.146487
+          },
+          "2,1": {
+            "to_substrate": 0.078145,
+            "WWL": null,
+            "RWL": 0.04024,
+            "WBL": 0.00862,
+            "RBL": 0.012011,
+            "neighbour_WWL": 0,
+            "neighbour_RWL": 0,
+            "neighbour_WBL": 0,
+            "neighbour_RBL": 0.007471,
+            "neighbour_SN": 0,
+            "other": 0,
+            "total": 0.146487
+          },
+          "2,2": {
+            "to_substrate": 0.078145,
+            "WWL": null,
+            "RWL": 0.04024,
+            "WBL": 0.00862,
+            "RBL": 0.012011,
+            "neighbour_WWL": 0,
+            "neighbour_RWL": 0,
+            "neighbour_WBL": 0,
+            "neighbour_RBL": 0.007471,
+            "neighbour_SN": 0,
+            "other": 0,
+            "total": 0.146487
+          }
+        },
+        "mean": {
+          "to_substrate": 0.078145,
+          "WWL": null,
+          "RWL": 0.04024,
+          "WBL": 0.00862,
+          "RBL": 0.012011,
+          "neighbour_WWL": 0.0,
+          "neighbour_RWL": 0.0,
+          "neighbour_WBL": 0.0,
+          "neighbour_RBL": 0.007471,
+          "neighbour_SN": 0.0,
+          "other": 0.0,
+          "total": 0.146487
+        },
+        "wbl_coverage": "partial",
+        "unmodelled_overlap_by_layer_pair": {
+          "0/2": {
+            "count": 32,
+            "area_um2": 1.5584
+          }
+        },
+        "spread_4x4_vs_6x6_ff": 0.018966
+      },
+      "magic": {
+        "interior_bits_ff": {
+          "1,1": {
+            "to_substrate": 0.05865,
+            "WWL": 0.006977,
+            "RWL": 0.083778,
+            "WBL": 0.026632,
+            "RBL": 0.004502,
+            "neighbour_WWL": 0.000226,
+            "neighbour_RWL": 0.002075,
+            "neighbour_WBL": 0.000227,
+            "neighbour_RBL": 0.000422,
+            "neighbour_SN": 0.05206,
+            "other": 0,
+            "total": 0.235548
+          },
+          "1,2": {
+            "to_substrate": 0.058512,
+            "WWL": 0.006977,
+            "RWL": 0.083778,
+            "WBL": 0.026632,
+            "RBL": 0.004502,
+            "neighbour_WWL": 0.000226,
+            "neighbour_RWL": 0.002075,
+            "neighbour_WBL": 0.000227,
+            "neighbour_RBL": 0.000422,
+            "neighbour_SN": 0.05206,
+            "other": 0,
+            "total": 0.23541
+          },
+          "2,1": {
+            "to_substrate": 0.05865,
+            "WWL": 0.006977,
+            "RWL": 0.083778,
+            "WBL": 0.026632,
+            "RBL": 0.004502,
+            "neighbour_WWL": 0.000226,
+            "neighbour_RWL": 0.002075,
+            "neighbour_WBL": 0.000227,
+            "neighbour_RBL": 0.000422,
+            "neighbour_SN": 0.05206,
+            "other": 0,
+            "total": 0.235548
+          },
+          "2,2": {
+            "to_substrate": 0.058512,
+            "WWL": 0.006977,
+            "RWL": 0.083778,
+            "WBL": 0.026632,
+            "RBL": 0.004502,
+            "neighbour_WWL": 0.000226,
+            "neighbour_RWL": 0.002075,
+            "neighbour_WBL": 0.000227,
+            "neighbour_RBL": 0.000422,
+            "neighbour_SN": 0.05206,
+            "other": 0,
+            "total": 0.23541
+          }
+        },
+        "mean": {
+          "to_substrate": 0.058581,
+          "WWL": 0.006977,
+          "RWL": 0.083778,
+          "WBL": 0.026632,
+          "RBL": 0.004502,
+          "neighbour_WWL": 0.000226,
+          "neighbour_RWL": 0.002075,
+          "neighbour_WBL": 0.000227,
+          "neighbour_RBL": 0.000422,
+          "neighbour_SN": 0.05206,
+          "other": 0.0,
+          "total": 0.235479
+        },
+        "spread_4x4_vs_6x6_ff": 0.000212
+      }
+    },
+    "gc3t_lv": {
+      "gds_sha256": "e4473d5389114702b0ac5ba02b58dd2569a7813b271f62c9d9c35265c7a28d3a",
+      "area": {
+        "pitch_um": [
+          1.03,
+          1.53
+        ],
+        "area_per_bit_um2": 1.5759,
+        "ratio": {
+          "foundry_RM_IHPSG13": 0.45025714285714286,
+          "sg13g2_sram_drawn": 0.1523197370964624
+        },
+        "area_per_bit_with_edges_32x32_um2": 1.6867,
+        "ratio_with_edges": {
+          "foundry_RM_IHPSG13": 0.4819037946428571,
+          "sg13g2_sram_drawn": 0.16302564094819252
+        },
+        "bank_count": 1,
+        "columns_per_bank": 32,
+        "tap_columns_per_bank": 2,
+        "gap_between_banks_um": 0.0,
+        "bbox_um": [
+          34.92,
+          49.46
+        ],
+        "gds_sha256": "e7bf2612cf882525f20c051fcdc650e06ad83e76ac115f0bba6125e3513b84de",
+        "drc_pdk_main": "clean"
+      },
+      "drc": {
+        "curated": "clean",
+        "pdk_main": "clean",
+        "pdk_maximal": "clean"
+      },
+      "lvs": "match (flavour and wiring negative controls mismatch)",
+      "klt": {
+        "command": "klt extract layout/bitcell/gc3t_lv_4x4.gds --deck sg13g2 --parasitics --critical-net-all",
+        "lateral_coupling": "computed",
+        "interior_bits_ff": {
+          "1,1": {
+            "to_substrate": 0.078145,
+            "WWL": null,
+            "RWL": null,
+            "WBL": 0.00862,
+            "RBL": null,
+            "VSS": 0.021274,
+            "neighbour_WWL": 0,
+            "neighbour_RWL": 0,
+            "neighbour_WBL": 0,
+            "neighbour_RBL": 0,
+            "neighbour_SN": 0,
+            "other": 0,
+            "total": 0.108039
+          },
+          "1,2": {
+            "to_substrate": 0.078145,
+            "WWL": null,
+            "RWL": null,
+            "WBL": 0.00862,
+            "RBL": null,
+            "VSS": 0.021274,
+            "neighbour_WWL": 0,
+            "neighbour_RWL": 0,
+            "neighbour_WBL": 0,
+            "neighbour_RBL": 0,
+            "neighbour_SN": 0,
+            "other": 0,
+            "total": 0.108039
+          },
+          "2,1": {
+            "to_substrate": 0.078145,
+            "WWL": null,
+            "RWL": null,
+            "WBL": 0.00862,
+            "RBL": null,
+            "VSS": 0.021274,
+            "neighbour_WWL": 0,
+            "neighbour_RWL": 0,
+            "neighbour_WBL": 0,
+            "neighbour_RBL": 0,
+            "neighbour_SN": 0,
+            "other": 0,
+            "total": 0.108039
+          },
+          "2,2": {
+            "to_substrate": 0.078145,
+            "WWL": null,
+            "RWL": null,
+            "WBL": 0.00862,
+            "RBL": null,
+            "VSS": 0.021274,
+            "neighbour_WWL": 0,
+            "neighbour_RWL": 0,
+            "neighbour_WBL": 0,
+            "neighbour_RBL": 0,
+            "neighbour_SN": 0,
+            "other": 0,
+            "total": 0.108039
+          }
+        },
+        "mean": {
+          "to_substrate": 0.078145,
+          "WWL": null,
+          "RWL": null,
+          "WBL": 0.00862,
+          "RBL": null,
+          "VSS": 0.021274,
+          "neighbour_WWL": 0.0,
+          "neighbour_RWL": 0.0,
+          "neighbour_WBL": 0.0,
+          "neighbour_RBL": 0.0,
+          "neighbour_SN": 0.0,
+          "other": 0.0,
+          "total": 0.108039
+        },
+        "wbl_coverage": "partial",
+        "unmodelled_overlap_by_layer_pair": {
+          "0/2": {
+            "count": 20,
+            "area_um2": 1.5584
+          }
+        },
+        "spread_4x4_vs_6x6_ff": 0.0
+      },
+      "magic": {
+        "interior_bits_ff": {
+          "1,1": {
+            "to_substrate": 0.053266,
+            "WWL": 0.007067,
+            "RWL": 0.022422,
+            "WBL": 0.026821,
+            "RBL": 0.003659,
+            "VSS": 0.085444,
+            "neighbour_WWL": 0.000226,
+            "neighbour_RWL": 0.000777,
+            "neighbour_WBL": 0.000222,
+            "neighbour_RBL": 0.000416,
+            "neighbour_SN": 0.038119,
+            "other": 0,
+            "total": 0.238439
+          },
+          "1,2": {
+            "to_substrate": 0.053157,
+            "WWL": 0.007067,
+            "RWL": 0.022422,
+            "WBL": 0.026821,
+            "RBL": 0.003659,
+            "VSS": 0.086046,
+            "neighbour_WWL": 0.000226,
+            "neighbour_RWL": 0.000777,
+            "neighbour_WBL": 0.000222,
+            "neighbour_RBL": 0.000416,
+            "neighbour_SN": 0.038119,
+            "other": 0,
+            "total": 0.238933
+          },
+          "2,1": {
+            "to_substrate": 0.053266,
+            "WWL": 0.007067,
+            "RWL": 0.022422,
+            "WBL": 0.026821,
+            "RBL": 0.003659,
+            "VSS": 0.085444,
+            "neighbour_WWL": 0.000226,
+            "neighbour_RWL": 0.000777,
+            "neighbour_WBL": 0.000222,
+            "neighbour_RBL": 0.000416,
+            "neighbour_SN": 0.038119,
+            "other": 0,
+            "total": 0.238439
+          },
+          "2,2": {
+            "to_substrate": 0.053157,
+            "WWL": 0.007067,
+            "RWL": 0.022422,
+            "WBL": 0.026821,
+            "RBL": 0.003659,
+            "VSS": 0.086046,
+            "neighbour_WWL": 0.000226,
+            "neighbour_RWL": 0.000777,
+            "neighbour_WBL": 0.000222,
+            "neighbour_RBL": 0.000416,
+            "neighbour_SN": 0.038119,
+            "other": 0,
+            "total": 0.238933
+          }
+        },
+        "mean": {
+          "to_substrate": 0.053212,
+          "WWL": 0.007067,
+          "RWL": 0.022422,
+          "WBL": 0.026821,
+          "RBL": 0.003659,
+          "VSS": 0.085745,
+          "neighbour_WWL": 0.000226,
+          "neighbour_RWL": 0.000777,
+          "neighbour_WBL": 0.000222,
+          "neighbour_RBL": 0.000416,
+          "neighbour_SN": 0.038119,
+          "other": 0.0,
+          "total": 0.238686
+        },
+        "spread_4x4_vs_6x6_ff": 0.001044
+      }
+    },
+    "gc2t_hv": {
+      "gds_sha256": "7f7d579538cf1ccbfbab890596a12f5a3fae3a3d639280b0720bb070b1a84826",
+      "area": {
+        "pitch_um": [
+          1.605,
+          1.56
+        ],
+        "area_per_bit_um2": 2.5038,
+        "ratio": {
+          "foundry_RM_IHPSG13": 0.7153714285714285,
+          "sg13g2_sram_drawn": 0.24200657258843997
+        },
+        "area_per_bit_with_edges_32x32_um2": 2.8895,
+        "ratio_with_edges": {
+          "foundry_RM_IHPSG13": 0.8255651785714287,
+          "sg13g2_sram_drawn": 0.27928456649913014
+        },
+        "bank_count": 2,
+        "columns_per_bank": 16,
+        "tap_columns_per_bank": 2,
+        "gap_between_banks_um": 1.0,
+        "bbox_um": [
+          57.88,
+          51.12
+        ],
+        "gds_sha256": "89166c484295fc0bee36bd2e38dce9fa054c2b36a17a615f0b37c2bb81a9e1ba",
+        "drc_pdk_main": "clean"
+      },
+      "drc": {
+        "curated": "clean",
+        "pdk_main": "clean",
+        "pdk_maximal": "clean"
+      },
+      "lvs": "match (flavour and wiring negative controls mismatch)",
+      "klt": {
+        "command": "klt extract layout/bitcell/gc2t_hv_4x4.gds --deck sg13g2 --parasitics --critical-net-all",
+        "lateral_coupling": "computed",
+        "interior_bits_ff": {
+          "1,1": {
+            "to_substrate": 0.078145,
+            "WWL": null,
+            "RWL": 0.004033,
+            "WBL": null,
+            "RBL": null,
+            "neighbour_WWL": 0,
+            "neighbour_RWL": 0,
+            "neighbour_WBL": 0,
+            "neighbour_RBL": 0,
+            "neighbour_SN": 0,
+            "other": 0,
+            "total": 0.082178
+          },
+          "1,2": {
+            "to_substrate": 0.078145,
+            "WWL": null,
+            "RWL": 0.004033,
+            "WBL": null,
+            "RBL": null,
+            "neighbour_WWL": 0,
+            "neighbour_RWL": 0,
+            "neighbour_WBL": 0,
+            "neighbour_RBL": 0,
+            "neighbour_SN": 0,
+            "other": 0,
+            "total": 0.082178
+          },
+          "2,1": {
+            "to_substrate": 0.078145,
+            "WWL": null,
+            "RWL": 0.004033,
+            "WBL": null,
+            "RBL": null,
+            "neighbour_WWL": 0,
+            "neighbour_RWL": 0,
+            "neighbour_WBL": 0,
+            "neighbour_RBL": 0,
+            "neighbour_SN": 0,
+            "other": 0,
+            "total": 0.082178
+          },
+          "2,2": {
+            "to_substrate": 0.078145,
+            "WWL": null,
+            "RWL": 0.004033,
+            "WBL": null,
+            "RBL": null,
+            "neighbour_WWL": 0,
+            "neighbour_RWL": 0,
+            "neighbour_WBL": 0,
+            "neighbour_RBL": 0,
+            "neighbour_SN": 0,
+            "other": 0,
+            "total": 0.082178
+          }
+        },
+        "mean": {
+          "to_substrate": 0.078145,
+          "WWL": null,
+          "RWL": 0.004033,
+          "WBL": null,
+          "RBL": null,
+          "neighbour_WWL": 0.0,
+          "neighbour_RWL": 0.0,
+          "neighbour_WBL": 0.0,
+          "neighbour_RBL": 0.0,
+          "neighbour_SN": 0.0,
+          "other": 0.0,
+          "total": 0.082178
+        },
+        "wbl_coverage": "unreported",
+        "unmodelled_overlap_by_layer_pair": {
+          "0/2": {
+            "count": 32,
+            "area_um2": 1.5584
+          }
+        },
+        "spread_4x4_vs_6x6_ff": 0.0
+      },
+      "magic": {
+        "interior_bits_ff": {
+          "1,1": {
+            "to_substrate": 0.087042,
+            "WWL": 0.014656,
+            "RWL": 0.029885,
+            "WBL": 0.014296,
+            "RBL": 0.00475,
+            "neighbour_WWL": 0.00039,
+            "neighbour_RWL": 0.002532,
+            "neighbour_WBL": 0.000143,
+            "neighbour_RBL": 0.000414,
+            "neighbour_SN": 0.067472,
+            "other": 0,
+            "total": 0.221581
+          },
+          "1,2": {
+            "to_substrate": 0.086981,
+            "WWL": 0.014656,
+            "RWL": 0.029885,
+            "WBL": 0.014296,
+            "RBL": 0.00475,
+            "neighbour_WWL": 0.00039,
+            "neighbour_RWL": 0.002532,
+            "neighbour_WBL": 0.000143,
+            "neighbour_RBL": 0.000414,
+            "neighbour_SN": 0.067472,
+            "other": 0,
+            "total": 0.221519
+          },
+          "2,1": {
+            "to_substrate": 0.087042,
+            "WWL": 0.014656,
+            "RWL": 0.029885,
+            "WBL": 0.014296,
+            "RBL": 0.00475,
+            "neighbour_WWL": 0.00039,
+            "neighbour_RWL": 0.002532,
+            "neighbour_WBL": 0.000143,
+            "neighbour_RBL": 0.000414,
+            "neighbour_SN": 0.067472,
+            "other": 0,
+            "total": 0.221581
+          },
+          "2,2": {
+            "to_substrate": 0.086981,
+            "WWL": 0.014656,
+            "RWL": 0.029885,
+            "WBL": 0.014296,
+            "RBL": 0.00475,
+            "neighbour_WWL": 0.00039,
+            "neighbour_RWL": 0.002532,
+            "neighbour_WBL": 0.000143,
+            "neighbour_RBL": 0.000414,
+            "neighbour_SN": 0.067472,
+            "other": 0,
+            "total": 0.221519
+          }
+        },
+        "mean": {
+          "to_substrate": 0.087011,
+          "WWL": 0.014656,
+          "RWL": 0.029885,
+          "WBL": 0.014296,
+          "RBL": 0.00475,
+          "neighbour_WWL": 0.00039,
+          "neighbour_RWL": 0.002532,
+          "neighbour_WBL": 0.000143,
+          "neighbour_RBL": 0.000414,
+          "neighbour_SN": 0.067472,
+          "other": 0.0,
+          "total": 0.22155
+        },
+        "spread_4x4_vs_6x6_ff": 0.000109
+      }
+    }
+  }
+}
