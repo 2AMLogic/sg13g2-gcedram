@@ -1,0 +1,111 @@
+# DR-0001: target specification
+
+Status: proposed
+Date: 2026-12-31
+Issue: #1
+Specification: [`spec/target-spec.md`](../target-spec.md)
+
+Classification: sets spec rows and bounds, so it needs both the EE and the
+market review.
+
+## Decision
+
+A 4096-bit (64 × 64) decoupled 1W1R macro of all-LV 3T gain cells in two 32-row
+banks, −40 to 125 °C, `VDD` 1.2 V ± 10 %, WWL from −0.3 V to `VDD` + 0.3 V,
+`T_ret,worst` = 30 µs at a 100 mV margin, refresh period ≤ 15 µs, 50 MHz, area
+below 3.50 µm²/bit.
+
+## Evidence
+
+| Id | Record | Used for |
+|---|---|---|
+| E1 | [tile record](../../layout/records/20261230-193807-57914d0/summary.md) | area, DRC/LVS, extracted capacitances |
+| E2 | [64-row study](../../sim/retention/records/20261230-220759-4af452b/summary.md) | topology, WWL level, sense time |
+| E3 | [32-row study](../../sim/retention/records/20261231-022733-39d88a9/summary.md) | retention bound, margin and SOA of the selected column |
+| E4 | [device smoke](../../sim/device-smoke/records/20261230-165915-f0212ad.md) | model loading, LV gate current, HV model gap |
+
+## Bitcell alternatives
+
+Worst case over 45 PVT points, 24 mismatch samples each (E2, 64 rows, unless
+noted). Area is per bit at repeating pitch (E1).
+
+| Alternative | µm²/bit | Result | Decision |
+|---|---|---|---|
+| LV 2T | 1.277 | fails 100 mV at the first read at every tested idle level and sense time (worst-case margin at most 0.5 mV); SOA violations | rejected |
+| HV write / LV read 2T | 2.504 | fails at the first read (worst-case margin at most 0.8 mV); SOA violations; HV gate leakage not modelled (E4) | rejected |
+| LV 3T, 0 V idle WWL | 1.576 | 100 ns; one SOA violation | rejected |
+| LV 3T, −0.3 V idle WWL | 1.576 | 30 µs at 16 ns sense; no SOA violation | **selected** |
+| 6T SRAM | 3.50 | no refresh; not a gain cell | area baseline only |
+| HV-write 3T | not drawn | not evaluated | open; needs its own record |
+
+The 2T results reject these tiles under one protocol with single-ended sensing.
+They do not show that no 2T design works on this process.
+
+Sense time (E3, −0.3 V idle): 1 ns fails at −40 °C (45.1 mV). 4 ns passes with
+30 µs retention but only 184 mV worst first-read margin. 16 ns gives 672 mV and
+fits the 20 ns clock, so it is selected.
+
+## Organization
+
+Refresh overhead is what limits the column depth. With period `T` = 14 µs, a
+20 ns clock and one row per cycle after the first:
+
+| Organization | Burst | Overhead |
+|---|---|---|
+| 1 bank × 64 rows | 65 cycles | 9.3 % |
+| 2 banks × 32 rows, refreshed together | 33 cycles | **4.71 %** |
+| 2 banks × 32 rows, read and write not overlapped | 64 cycles | 9.1 % |
+
+- **4 Kb** is the top of the draft range. 1 to 2 Kb would need only one bank but
+  spreads the periphery over fewer bits. 16 Kb needs eight such banks with
+  concurrent refresh and has no evidence; it stays a target.
+- **128 × 32** was not chosen: with 64 columns per bank, a 64-bit word lets the
+  two banks be two 32-row halves of the address space with no column
+  multiplexer.
+- The cost is a second set of 64 sense amplifiers and row drivers. That area is
+  unmeasured.
+- A slower clock does not fit: 40 MHz gives 5.9 %.
+
+## Operating envelope
+
+- **Temperature.** The full −40 to 125 °C range is kept. Retention is set by the
+  125 °C end; narrowing to 85 °C might lengthen it, but 85 °C is not simulated.
+- **Margin threshold.** 100 mV, the value the studies used while provisional. It
+  now becomes the requirement. It is an allowance for a sense amplifier that
+  does not exist yet, not a measured offset.
+- **Reference feasibility (E3).** Over all samples, PVT points and reads up to
+  30 µs at 16 ns, data 1 is at most 0.388 `VDD` and data 0 at least 0.608 `VDD`.
+  A 0.5 `VDD` reference therefore has at least 0.108 `VDD` (117 mV at 1.08 V) on
+  each side, before reference error and offset.
+- **WWL rails.** −0.3 V is needed for retention. At 1.32 V the largest recorded
+  stress is 1.623 V against 1.65 V, only 27 mV of headroom, mostly on pairs
+  limited by project convention. Rail regulation is a design risk; the
+  generators' area and power are unmeasured.
+- **Refresh.** 0.5 × 30 µs = 15 µs. The factor of two is derating, not a
+  statistical analysis.
+
+## Area baseline
+
+The foundry cell (3.50 µm²) is binding because it is the stricter and the one a
+user would actually buy. Its dimensions were measured from the PDK `v0.3.0` GDS
+with KLayout 0.30.12 (`BITKIT_CELL_SUB` bounding box, the pitch of the 16 × 2
+tile's rows and columns). The 3T tile is 0.45 × of it (0.48 × with taps and
+bitline terminations, 32 × 32 array, E1). This is a cell comparison: the macro
+with sense amplifiers, rail generators and refresh logic may well be larger per
+bit than an SRAM macro at 4 Kb, and nothing here shows otherwise.
+
+## What the 30 µs bound does not cover
+
+- 24 mismatch samples per point and a 32-cell column. It is not a sigma or yield
+  claim for 4096 bits, whose tail cells will be worse.
+- Read times are a coarse grid (10, 30, 100 µs …): the failure lies somewhere in
+  (30, 100] µs.
+- Nominal capacitance extraction only: no extraction corners, contact coupling,
+  wire resistance or neighbour-column coupling (E1, E2).
+- Ideal drivers and rails, assumed 2 fF sense load, no sense amplifier.
+- Static opposite level on WBL during hold; no write activity on other rows, no
+  supply noise, no read concurrent with a write.
+- Simulation models without silicon correlation.
+
+Each is work for the macro. A later result below 30 µs, or a margin below
+100 mV, is superseded by a new decision record, not absorbed by relaxing either.

@@ -1,7 +1,7 @@
 # sim/retention
 
-64-row loaded-column retention and read margin of the three drawn bitcells
-(issue #8), from the capacitances extracted in #7, over the 45-point PVT grid
+Loaded-column retention and read margin of the drawn bitcells (64 rows, issue
+#8; 32 rows of the selected 3T cell, issue #1), from the capacitances extracted in #7, over the 45-point PVT grid
 with MOS mismatch Monte Carlo.
 
 | File | Role |
@@ -21,6 +21,8 @@ margins (`points.json.gz`), SOA peaks (`soa.csv.gz`) and the run identity
 (`record.json`). Raw `klt` reports (several GB) are not committed.
 
 ## Run
+
+`gen.py --rows 32 --candidates gc3t_lv` produces the 32-row run.
 
 Needs the pinned PDK ([../README.md](../README.md)); its files are staged with
 each job, so the worker runs exactly the hash-pinned models. The grid goes to

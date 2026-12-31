@@ -1,0 +1,146 @@
+# sg13g2-gcedram target specification
+
+Status: proposed
+
+Rationale, alternatives and evidence: [DR-0001](decision-records/DR-0001-target-spec.md).
+A "requirement" binds the design. A "target" is a goal that no result here has to meet.
+Nothing here is a silicon measurement.
+
+## 1. Organization and interface (requirements)
+
+| Item | Value |
+|---|---|
+| Usable capacity | 4096 bit: 64 words × 64 bit |
+| Array | 2 banks, each 32 rows × 64 columns; 32 cells per bitline |
+| Ports | Decoupled: one write port (WWL, WBL) and one read port (RWL, RBL); synchronous |
+| Read polarity | Single-ended, inverting: a stored 1 discharges the precharged RBL |
+
+A 16 Kb macro is a target.
+
+## 2. Bitcell (requirements)
+
+3T gain cell, all `sg13_lv_nmos` (write, storage and read), W/L = 0.30/0.13 µm:
+the drawn `gc3t_lv` tile of [`layout/bitcell/`](../layout/bitcell/).
+
+## 3. Operating envelope (requirements)
+
+| Item | Value |
+|---|---|
+| Junction temperature | −40 °C to 125 °C |
+| Core supply `VDD` | 1.2 V ± 10 % (1.08 V to 1.32 V) |
+| WWL, selected (write) | `VDD` + 0.30 V; never above `VDD` + 0.33 V |
+| WWL, idle and unselected | −0.30 V; never below −0.33 V |
+| RWL, WBL, RBL | 0 V to `VDD` |
+
+The WWL therefore swings 1.68 V, 1.80 V and 1.92 V at 1.08, 1.20 and 1.32 V.
+Both extra rails are required. A 0 V idle WWL is not an allowed operating mode,
+and a single-supply (no boost) macro is a target only.
+The 0.03 V allowances are SOA ceilings. Retention and read margin are
+evaluated at the nominal WWL levels only, so rail tolerance, ripple and droop
+must be covered by post-layout evidence.
+
+### Terminal SOA
+
+Model and PDK revision: IHP-Open-PDK `v0.3.0` (release archive and model hashes
+pinned in [`sim/pdk.json`](../sim/pdk.json)), PSP103.
+
+| Device | Pairs | Limit (magnitude) | Basis |
+|---|---|---|---|
+| `sg13_lv_*` | `VGS` | 1.65 V | documented, `SG13G2_os_process_spec.pdf` ch. 2 (at 125 °C) |
+| `sg13_lv_*` | `VGD`, `VDS`, `VGB`, `VDB`, `VSB` | 1.65 V | project convention ([`sim/harness/soa.py`](../sim/harness/soa.py)), not a foundry rating |
+
+The selected configuration uses no `sg13_hv` device. Should one be added, its
+`|VGS|` limit is 3.3 V (documented at 27 °C, for NMOS `L` ≥ 0.6 µm) and needs a
+decision record.
+
+Checks: every MOS terminal pair, both signs, at every accepted transient
+timestep, over all PVT points and mismatch samples, including write, hold,
+read, refresh, power-up and power-down. Any violation disqualifies the
+operating point. Power sequencing is not yet simulated (future macro evidence).
+
+Model gaps that affect this configuration: the models do not enforce SOA
+(`SWSOA` = 0); mismatch comes from the PDK mismatch sections and has not been
+checked against silicon; leakage is what PSP103 evaluates and has no silicon
+correlation. The pinned PDK's zero HV gate current does not affect an all-LV
+cell, but it rules out using these models to claim an HV-write improvement.
+
+## 4. Area (requirement)
+
+Area per bit at DRC-clean repeating-tile pitch must be **strictly lower than
+3.50 µm²/bit**, the SG13G2 foundry 6T SRAM bitcell.
+
+Baseline source: IHP-Open-PDK `v0.3.0`,
+`ihp-sg13g2/libs.ref/sg13g2_sram/gds/RM_IHPSG13_1P_256x32_c2_bm_bist.gds`
+(SHA-256 `e77a4d177e02541fe6c58351008455f9a05a715b504f8e318599f3d41bf5f959`),
+cell `RM_IHPSG13_1P_BITKIT_CELL_SUB`, 1.76 µm × 1.99 µm.
+
+The drawn `sg13g2-sram` 6T cell (10.346 µm²/bit, commit `c7ee045`) is
+informational; beating it alone does not meet the requirement. At most 0.65 ×
+the baseline (2.275 µm²/bit) is a target. The current `gc3t_lv` tile is
+1.576 µm²/bit (0.45 ×). Area with periphery is not specified.
+
+## 5. Read margin and retention (requirements)
+
+**Read margin** at one PVT point and read time: the minimum RBL voltage over all
+samples storing 0, minus the maximum RBL voltage over all samples storing 1, at
+the sense instant. **The margin must be at least 100 mV.** The sense amplifier's
+offset, noise and reference error must together fit inside it.
+
+**`T_ret,worst`** is determined as follows:
+
+1. Use the storage-node and line capacitances extracted from the drawn repeating
+   tile, and a fully loaded column.
+2. Cover processes `tt`, `ss`, `ff`, `sf`, `fs`; −40, 27 and 125 °C; `VDD`
+   1.08, 1.20 and 1.32 V (45 points), each with local-mismatch Monte Carlo.
+3. Hold the unfavourable level on WBL after the write.
+4. At each point, retention is the latest evaluated read time at which that read
+   and every earlier one meet the margin. No interpolation between read times.
+5. `T_ret,worst` is the minimum over the 45 points, for a protocol with no SOA
+   violation.
+
+**Current bound: `T_ret,worst` = 30 µs**, from the 32-row record
+[`20261231-022733-39d88a9`](../sim/retention/records/20261231-022733-39d88a9/summary.md). Protocol: 5 ns write at the WWL levels
+of section 3; RBL precharged to `VDD`; sensed 16 ns after the RWL edge; 2 fF
+assumed sense-amplifier load. It is set at 125 °C (next evaluated time, 100 µs,
+fails). The shortest retention is 3 ms at −40 °C and 1 ms at 27 °C. The worst
+margin up to 30 µs is 670 mV, at `ss`, −40 °C, 1.08 V.
+
+This is a schematic-level simulation bound, not a guarantee for 4096 bits: see
+the limitations in DR-0001. 20 µs or more at 85 °C and 125 °C is a target; 85 °C
+has not been simulated. A later record that finds less than 30 µs requires a new
+decision record; the threshold and method are not to be relaxed to keep it.
+
+## 6. Clock and refresh (requirements)
+
+| Item | Value |
+|---|---|
+| Target clock | 50 MHz (20 ns) |
+| Refresh period (maximum time between rewrites of any row) | ≤ 15 µs = 0.5 × `T_ret,worst` |
+| Refresh bandwidth overhead | ≤ 5 % (≤ 2 % is a target) |
+
+Scheduling assumptions that the refresh controller must meet:
+
+- One burst refreshes both banks at the same time, each with its own sense
+  amplifiers and write-back path.
+- A bank's read port and write port work in the same cycle on different rows:
+  cycle `n` reads row `n` while writing back row `n − 1`. A burst is 33 cycles
+  (660 ns) and blocks both external ports throughout.
+- Bursts are scheduled every 14 µs (700 cycles) and may start up to 1 µs late,
+  never accumulating, so no row waits more than 15 µs.
+- Overhead is 33 / 700 = **4.71 %**. A period below 13.2 µs would exceed 5 %.
+- Write-back restores the stored polarity (the read is inverting).
+
+Read timing within 20 ns: RBL precharge released 1 ns before the RWL edge,
+sense 16 ns after it, leaving 3 ns for sense resolution and precharge. That
+3 ns has **not** been simulated, nor has a read concurrent with a write.
+
+## 7. Physical signoff
+
+| Check | Evidence now | Required from the macro |
+|---|---|---|
+| DRC (PDK main and maximal decks, `klt drc`) | repeating tiles; area arrays on the main deck | full macro, including density and antenna |
+| LVS (strict, device flavour and port count) | 4×4 tile | full macro |
+| Capacitance extraction | interior bit of the repeating tile, nominal | full macro with wire resistance and corners |
+| Post-extraction loaded-column read margin ≥ 100 mV over section 5 | cell capacitances in a schematic column | extracted column with real drivers, precharge, sense amplifier and reference |
+| Terminal SOA | column bench | all macro devices, including drivers and rail generators |
+| Refresh schedule and overhead | arithmetic above | RTL verification of the controller |
