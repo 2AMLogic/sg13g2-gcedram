@@ -24,7 +24,8 @@ from pathlib import Path
 import gen
 
 HERE = Path(__file__).resolve().parent
-THRESHOLD_V = 0.100     # provisional: the target table is DRAFT (#1)
+THRESHOLD_V = 0.100     # required read margin: spec/target-spec.md section 5
+THRESHOLD_STATUS = "required, spec/target-spec.md section 5"
 # psp103.osdi built by sim/tools/build_osdi.py from the pinned sources
 # (sim/device-smoke/records/20261230-165915-f0212ad.md).
 OSDI_SHA256 = "2e4299c4683997e26469410dc1ab36b02ced924b1ac0972d6c4eae360e1fc796"
@@ -149,6 +150,10 @@ def run_scope(requests: dict) -> dict:
     if (first["processes"] != [f"mos_{p}" for p in gen.PROCESSES]
             or first["temperature_c"] != list(gen.TEMPS)):
         raise Bad("the requests do not cover the 45-point PVT grid")
+    selected = gen.request("gc3t_lv", 1.2, "", 1, 0)["corners"]["process"]
+    for stem, request in requests.items():
+        if request["corners"]["process"] != selected:
+            raise Bad(f"{stem}: a process label does not select its mismatch sections")
     return first["monte_carlo"]
 
 
@@ -224,11 +229,30 @@ def finite(x) -> bool:
     return isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x)
 
 
-def collect(stem: str, corners: list, required: set, samples: int) -> tuple[dict, list]:
+def sections_problem(corner: dict, values: dict, pins: dict) -> str | None:
+    """Why this unit is not shown to have run its label's LV and HV sections."""
+    process = corner["process"].removeprefix("mos_")
+    if any(abs(values[node] - want) > 1e-4
+           for node, want in gen.SECTION_VALUES[process].items()):
+        return "executed model sections differ from the process label"
+    # Newer simulator reports also name the sections and libraries; check them too.
+    ran = corner.get("process_sections")
+    if ran is not None and ran != [f"mos_{process}_mismatch"] * 2:
+        return "reported model sections differ from the process label"
+    libs = corner.get("process_section_lib_sha256")
+    if libs is not None and libs != [
+            pins.get(f"libs.tech/ngspice/models/cornerMOS{kind}.lib") for kind in ("lv", "hv")]:
+        return "reported section libraries are not the pinned files"
+    return None
+
+
+def collect(stem: str, corners: list, required: set, samples: int,
+            pins: dict) -> tuple[dict, list]:
     """Units by (process, temperature) and index, plus every completeness problem."""
     expected = {(f"mos_{p}", t, i) for p in gen.PROCESSES for t in gen.TEMPS
                 for i in range(samples)}
     seen, units, errors = set(), {}, []
+    required = required | set(gen.SECTION_PROBES)
     for c in corners:
         unit = (c["process"], c["temperature_c"], c["monte_carlo"]["sample_index"])
         v = lower_names(c["measurements"])
@@ -236,7 +260,8 @@ def collect(stem: str, corners: list, required: set, samples: int) -> tuple[dict
         problem = ("unexpected unit" if unit not in expected else
                    "duplicated unit" if unit in seen else
                    "status" if c["status"] != "pass" else
-                   "missing or non-finite measurement" if bad else None)
+                   "missing or non-finite measurement" if bad else
+                   sections_problem(c, v, pins))
         seen.add(unit)
         if problem:
             errors.append({"stem": stem, "corner": c["corner_id"], "sample": unit[2],
@@ -266,7 +291,7 @@ def analyze(reports: dict, netlists: dict, pins: dict, samples: int):
         limits, partners = soa_limits(netlists[stem])
         required = {m["name"].lower()
                     for m in gen.measurements() + gen.soa_measurements(netlists[stem])}
-        units, problems = collect(stem, report["corners"], required, samples)
+        units, problems = collect(stem, report["corners"], required, samples, pins)
         del report
         errors += problems
         for by_index in units.values():
@@ -365,8 +390,8 @@ def soa_count(soa: dict, candidate: str, hold_index: int) -> int:
 def summary(points: list, soa: dict, errors: list, meta: dict) -> str:
     out = ["# Loaded-column retention and read margin", "", meta["intro"], "",
            f"Read margin = min V(RBL | data 0) - max V(RBL | data 1) over the {meta['samples']} "
-           f"mismatch samples of a PVT point. Failure threshold: **{THRESHOLD_V * 1000:.0f} mV, "
-           "provisional** (the target table is DRAFT, #1). Retention is the last read time of "
+           f"mismatch samples of a PVT point. Failure threshold: **{THRESHOLD_V * 1000:.0f} mV**, "
+           "required by section 5 of `spec/target-spec.md`. Retention is the last read time of "
            "the grid at which this and every earlier read passed; it is resolved only to that "
            "grid. **HV gate current is not modeled by the PDK**, so `gc2t_hv` figures exclude "
            "HV gate leakage; the zero is not evidence of low leakage.", "",
@@ -520,7 +545,8 @@ def main() -> None:
     request.pop("measurements")
     record = {
         "commit": head, "created_utc": now.isoformat(), "samples": mc["n"],
-        "seed": mc["seed"], "complete": not errors, "threshold_v": THRESHOLD_V, "threshold_status": "provisional",
+        "seed": mc["seed"], "complete": not errors, "threshold_v": THRESHOLD_V, "threshold_status": THRESHOLD_STATUS,
+        "section_probe_values": gen.SECTION_VALUES,
         "read_times_s": gen.READ_TIMES, "sense_delays_s": gen.SENSE_DELAYS,
         "osdi_sha256": OSDI_SHA256, "soa_limits_v": gen.SOA_LIMITS,
         "soa_violations": None if errors else sum(e["violations"] for e in soa.values()),

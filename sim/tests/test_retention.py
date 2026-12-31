@@ -123,11 +123,12 @@ class Completeness(unittest.TestCase):
     def corners(self):
         return [{"process": f"mos_{p}", "temperature_c": t, "corner_id": f"{p}/{t}/{i}",
                  "status": "pass", "diagnostics": [], "monte_carlo": {"sample_index": i},
-                 "measurements": [{"name": n, "value": 0.5} for n in ("a", "b")]}
+                 "measurements": [{"name": n, "value": 0.5} for n in ("a", "b")]
+                 + [{"name": n, "value": x} for n, x in gen.SECTION_VALUES[p].items()]}
                 for p in gen.PROCESSES for t in gen.TEMPS for i in range(2)]
 
     def problems(self, corners):
-        return [e["problem"] for e in analyze.collect("s", corners, self.REQUIRED, 2)[1]]
+        return [e["problem"] for e in analyze.collect("s", corners, self.REQUIRED, 2, {})[1]]
 
     def test_a_complete_grid_has_no_problem(self):
         self.assertEqual(self.problems(self.corners()), [])
@@ -150,6 +151,27 @@ class Completeness(unittest.TestCase):
                 self.assertEqual(edit(lambda c: c[0]["measurements"][0].update(value=value)),
                                  ["missing or non-finite measurement"])
 
+    def test_a_unit_that_ran_another_process_section_is_reported(self):
+        for node in gen.SECTION_PROBES:      # LV or HV section swapped, labels kept
+            with self.subTest(node):
+                corners = self.corners()
+                ff = next(c for c in corners if c["process"] == "mos_ff")
+                next(m for m in ff["measurements"]
+                     if m["name"] == node)["value"] = gen.SECTION_VALUES["tt"][node]
+                self.assertEqual(self.problems(corners),
+                                 ["executed model sections differ from the process label"])
+        corners = self.corners()
+        corners[0]["process_sections"] = ["mos_tt_mismatch", "mos_ff_mismatch"]
+        self.assertEqual(self.problems(corners),
+                         ["reported model sections differ from the process label"])
+        corners = self.corners()
+        corners[0]["measurements"] = corners[0]["measurements"][:2]
+        self.assertEqual(self.problems(corners), ["missing or non-finite measurement"])
+
+    def test_probe_values_separate_all_processes(self):
+        for node in gen.SECTION_PROBES:
+            self.assertEqual(len({v[node] for v in gen.SECTION_VALUES.values()}), 5)
+
     def test_one_error_withholds_every_conclusion(self):
         requests = {"gc3t_lv_1.20v": gen.netlist("gc3t_lv", 1.2)}
         report = {"corners": []}
@@ -168,6 +190,11 @@ class Scope(unittest.TestCase):
     def test_seed_comes_from_the_requests_and_all_jobs_agree(self):
         requests = {s: gen.request("gc3t_lv", 1.2, "n.cir", 3, 7) for s in ("a", "b")}
         self.assertEqual(analyze.run_scope(requests)["seed"], 7)
+        swapped = copy.deepcopy(requests)
+        for request in swapped.values():
+            request["corners"]["process"][2]["sections"][0] = "mos_tt_mismatch"
+        with self.assertRaisesRegex(analyze.Bad, "mismatch sections"):
+            analyze.run_scope(swapped)
         requests["b"] = gen.request("gc3t_lv", 1.2, "n.cir", 3, 8)
         with self.assertRaises(analyze.Bad):
             analyze.run_scope(requests)

@@ -42,6 +42,17 @@ CANDIDATES = {
 }
 SOA_LIMITS = {"sg13_lv_nmos": 1.65, "sg13_hv_nmos": 3.3}
 PAIRS = ("vgs", "vgd", "vds", "vgb", "vdb", "vsb")
+# One parameter per MOS library whose value differs in all five corner sections.
+# Each deck measures both, so every unit shows which sections it actually ran,
+# whatever the simulator report says about them.
+SECTION_PROBES = {"sec_lv": "sg13g2_lv_nmos_ctl", "sec_hv": "sg13g2_hv_nmos_toxo"}
+SECTION_VALUES = {   # as set by mos_<process>_mismatch in the pinned libraries
+    "tt": {"sec_lv": 1.2080, "sec_hv": 1.00},
+    "ss": {"sec_lv": 0.4939, "sec_hv": 1.04},
+    "ff": {"sec_lv": 1.4310, "sec_hv": 0.96},
+    "sf": {"sec_lv": 0.8509, "sec_hv": 1.02},
+    "fs": {"sec_lv": 1.3195, "sec_hv": 0.98},
+}
 
 
 def parse_ext(path: Path) -> dict:
@@ -175,6 +186,7 @@ def netlist(candidate: str, vdd: float) -> str:
              f"Vvdd vdd 0 {fmt(vdd)}",
              ".model swmod sw(vt=0.5 vh=0.1 ron=200 roff=1e15)",
              f".options gmin=1e-15 reltol=1e-3 minbreak={fmt(MINBREAK)}"]
+    lines += [f"B{node} {node} 0 V={{{param}}}" for node, param in SECTION_PROBES.items()]
 
     # Shared read wordlines and precharge control.
     rwl_idle, rwl_on = (vdd, 0.0) if topo == "2t" else (0.0, vdd)
@@ -350,7 +362,8 @@ def soa_measurements(text: str) -> list[dict]:
 
 
 def measurements() -> list[dict]:
-    out = []
+    out = [{"name": node, "spice": f".meas tran {node} find v({node}) at={fmt(REF_SAMPLE)}"}
+           for node in SECTION_PROBES]
     for h in range(len(HOLD_LEVELS)):
         for data in (1, 0):
             k = f"d{data}h{h}"
