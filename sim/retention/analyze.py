@@ -17,6 +17,7 @@ import hashlib
 import io
 import json
 import math
+import re
 import statistics
 import subprocess
 from pathlib import Path
@@ -134,6 +135,14 @@ def retention(margins: list) -> tuple:
 
 def spread(values: list) -> float:
     return statistics.pstdev(values) if len(values) > 1 else 0.0
+
+
+def column_rows(netlists: dict) -> int:
+    """Column depth stated in the netlist headers; every job must agree."""
+    rows = {int(re.match(r"\* \S+ (\d+)-row ", n).group(1)) for n in netlists.values()}
+    if len(rows) != 1:
+        raise Bad("column depth differs between the jobs")
+    return rows.pop()
 
 
 def run_scope(requests: dict) -> dict:
@@ -382,16 +391,17 @@ def summary(points: list, soa: dict, errors: list, meta: dict) -> str:
     return "\n".join(out) + "\n"
 
 
-LIMITS_TEXT = """## Assumptions and limits
+def limits_text(rows: int) -> str:
+    return f"""## Assumptions and limits
 
 - One protocol, not an optimised one: write 5 ns (WWL to VDD + 0.3 V LV, VDD + 1.2 V HV), then WBL held at the level opposite the stored bit; RBL precharged to VDD through a switch, released 1 ns before the read wordline edge; sensed 1, 4 and 16 ns after it. Sense-amplifier load 2 fF (assumed). Ideal wordline, bitline and supply drivers.
 - Reads are non-restoring and sequential on one storage node, so a later read follows the earlier ones.
-- 64 rows: the selected cell and 63 unselected read devices with individual mismatch. Unselected storage nodes are held at the level written into a reference "1" cell (2T data-1 column: clamps RBL; 3T data-0 column: stack leakage) or at 0 V. The reference cell has the same write, storage and read transistors and extracted capacitances as a real one, its RBL side held at VDD. Their write devices are not instantiated (they load only the ideally driven WBL).
+- {rows} rows: the selected cell and {rows - 1} unselected read devices with individual mismatch. Unselected storage nodes are held at the level written into a reference "1" cell (2T data-1 column: clamps RBL; 3T data-0 column: stack leakage) or at 0 V. The reference cell has the same write, storage and read transistors and extracted capacitances as a real one, its RBL side held at VDD. Their write devices are not instantiated (they load only the ideally driven WBL).
 - Capacitances: Magic control extraction of the interior bit (#7), nominal only, no capacitance corners, temperature or mismatch, no contact coupling; neighbour storage nodes and lines are treated as AC ground, except that the RBL coupling to the selected RWL is kept between those two driven nodes; no wire resistance. Diffusion area and perimeter are the drawn ones.
 - No adjacent-column coupling, no alternating-WBL activity during hold (the static opposite level is used), no supply noise, no sense-amplifier offset (the 100 mV threshold stands in for it).
 - The sample count is small: min/max over the samples is not a yield or sigma claim.
 - LV gate, subthreshold, GIDL and junction leakage are whatever PSP103 evaluates; **HV gate current is zero in the PDK model and is not evidence of low leakage.** `gmin` is 1e-15 S.
-- SOA is evaluated from `.meas` max/min over every accepted timestep, because the fleet runner predates `checks.terminal_voltage`. Unselected 3T internal nodes (63 per column) are bounded from their joint extrema, which can only over-state their stress."""
+- SOA is evaluated from `.meas` max/min over every accepted timestep, because the fleet runner predates `checks.terminal_voltage`. Unselected 3T internal nodes ({rows - 1} per column) are bounded from their joint extrema, which can only over-state their stress."""
 
 
 def git_head() -> str:
@@ -404,7 +414,9 @@ def main() -> None:
     ap.add_argument("run", type=Path, help="directory with the netlists, requests and out/")
     args = ap.parse_args()
     pins = json.loads((HERE.parent / "pdk.json").read_text())["model_sha256"]
-    stems = [gen.stem(c, v) for c in gen.CANDIDATES for v in gen.SUPPLIES]
+    candidates = [c for c in gen.CANDIDATES
+                  if any((args.run / f"{gen.stem(c, v)}.json").exists() for v in gen.SUPPLIES)]
+    stems = [gen.stem(c, v) for c in candidates for v in gen.SUPPLIES]
     reports, netlists = {}, {}
     requests = {s: json.loads((args.run / f"{s}.json").read_text()) for s in stems}
     mc = run_scope(requests)
@@ -412,6 +424,7 @@ def main() -> None:
         path = args.run / "out" / stem / "report.json"
         reports[stem] = lambda p=path: check_executed(json.loads(p.read_text()), mc)
         netlists[stem] = (args.run / f"{stem}.cir").read_text()
+    gen.ROWS = column_rows(netlists)
     rows, points, soa, identity, errors = analyze(reports, netlists, pins, mc["n"])
 
     now = dt.datetime.now(dt.timezone.utc)
@@ -423,10 +436,10 @@ def main() -> None:
         "samples": mc["n"],
         "intro": (f"Commit {head}, {now:%Y-%m-%d %H:%M} UTC. PDK IHP-Open-PDK v0.3.0; "
                   f"{any_id['engine']}; klt runner {any_id['runner_klt']}, client "
-                  f"{any_id['client_klt']}. 3 candidates x 45 PVT points (tt/ss/ff/sf/fs, "
+                  f"{any_id['client_klt']}. {', '.join(candidates)}; {gen.ROWS} rows; 45 PVT points (tt/ss/ff/sf/fs, "
                   f"-40/27/125 C, 1.08/1.20/1.32 V) x {mc['n']} mismatch samples, seed "
                   f"{mc['seed']} (`seed_scope: {mc['seed_scope']}`), run through `klt sim` on the Spot batch fleet."),
-        "limits": LIMITS_TEXT,
+        "limits": limits_text(gen.ROWS),
     }
     (rec / "summary.md").write_text(incomplete_summary(errors, meta) if errors
                                     else summary(points, soa, errors, meta))
