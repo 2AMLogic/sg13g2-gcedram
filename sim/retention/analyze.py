@@ -17,7 +17,6 @@ import hashlib
 import io
 import json
 import math
-import re
 import statistics
 import subprocess
 from pathlib import Path
@@ -137,14 +136,6 @@ def spread(values: list) -> float:
     return statistics.pstdev(values) if len(values) > 1 else 0.0
 
 
-def column_rows(netlists: dict) -> int:
-    """Column depth stated in the netlist headers; every job must agree."""
-    rows = {int(re.match(r"\* \S+ (\d+)-row ", n).group(1)) for n in netlists.values()}
-    if len(rows) != 1:
-        raise Bad("column depth differs between the jobs")
-    return rows.pop()
-
-
 def run_scope(requests: dict) -> dict:
     """Samples, seed and PVT scope as requested; every job must agree."""
     scopes = {stem: {"monte_carlo": r["monte_carlo"],
@@ -173,21 +164,58 @@ def load_scope(run: Path) -> tuple[list, list]:
     candidates, rows = scope["candidates"], scope["rows"]
     if not candidates or set(candidates) - set(gen.CANDIDATES):
         raise Bad(f"bad candidate set {candidates}")
-    if rows < 1:
+    if type(rows) is not int or rows < 1:
         raise Bad(f"bad column depth {rows}")
     stems = [gen.stem(c, v) for c in candidates for v in gen.SUPPLIES]
     missing = [f"{s}.{ext}" for s in stems for ext in ("json", "cir")
                if not (run / f"{s}.{ext}").exists()]
     if missing:
         raise Bad(f"intended jobs are missing: {', '.join(missing)}")
-    gen.ROWS, gen.READ_TIMES = rows, tuple(scope["read_times_s"])
+    times = scope["read_times_s"]
+    try:
+        gen.read_pulses(times)
+    except (TypeError, ValueError, OverflowError) as err:
+        raise Bad(f"{path}: invalid read schedule: {err}") from err
+    gen.ROWS, gen.READ_TIMES = rows, tuple(times)
     return candidates, stems
 
 
-def check_executed(report: dict, mc: dict) -> dict:
-    """The seed and sampling the job ran must be the ones its request states."""
-    ran = report["environment"]["monte_carlo"]
-    if any(ran.get(key) != value for key, value in mc.items()):
+def check_protocol(stem: str, request: dict, deck: str) -> None:
+    """Bind a job's actual stimulus and sample instants to the manifest."""
+    candidate, supply = stem.rsplit("_", 1)
+    if deck != gen.netlist(candidate, float(supply[:-1])):
+        raise Bad(f"{stem}: netlist differs from the manifest's column or read stimulus")
+    if request["netlist"] != f"{stem}.cir" or request["analysis"] != gen.transient_analysis():
+        raise Bad(f"{stem}: requested netlist or transient differs from the manifest")
+    cards = {m["name"].lower(): m.get("spice") for m in request["measurements"]}
+    expected = gen.measurements() + gen.soa_measurements(deck)
+    if len(cards) != len(request["measurements"]) or any(
+            cards.get(m["name"]) != m["spice"] for m in expected):
+        raise Bad(f"{stem}: measurement cards differ from the manifest's protocol")
+
+
+def request_identity(request: dict) -> str:
+    """Reproduce klt sim's environment.request_identity for generated jobs."""
+    # klt checks the corner grid separately and omits dispatch settings.
+    definition = {k: v for k, v in request.items()
+                  if k not in ("corners", "exclude", "backend", "remote", "batch")}
+    options = dict(definition.pop("options", {}))
+    options.pop("require_pdk_match", None)
+    if options:
+        definition["options"] = options
+    definition["measurements"] = [{k: v for k, v in m.items() if k != "on_unreached"}
+                                  for m in request["measurements"]]
+    encoded = json.dumps(definition, sort_keys=True, separators=(",", ":")).encode()
+    return "sha256:" + hashlib.sha256(encoded).hexdigest()
+
+
+def check_executed(report: dict, request: dict) -> dict:
+    """Check the measured request definition as well as its executed sampling."""
+    env = report["environment"]
+    if env.get("request_identity") != request_identity(request):
+        raise Bad("the report is for another request definition")
+    ran = env["monte_carlo"]
+    if any(ran.get(key) != value for key, value in request["monte_carlo"].items()):
         raise Bad("the report's Monte Carlo seed or scope differs from the request")
     return report
 
@@ -307,13 +335,13 @@ def seconds(t: float | None) -> str:
         return "0"
     for unit, scale in (("ms", 1e-3), ("us", 1e-6), ("ns", 1e-9)):
         if t >= scale * 0.999:
-            return f"{t / scale:.0f} {unit}"
-    return f"{t:g} s"
+            return f"{gen.fmt(t / scale)} {unit}"
+    return f"{gen.fmt(t)} s"
 
 
 def ret_text(p: dict) -> str:
     if p["first_fail_s"] is None:
-        return f"> {seconds(gen.READ_TIMES[-1])} (never failed)"
+        return f"{seconds(p['retention_s'])} (all evaluated reads passed)"
     if p["retention_s"] == 0:
         return f"0 (fails at first read, {seconds(p['first_fail_s'])})"
     return f"{seconds(p['retention_s'])} (fails at {seconds(p['first_fail_s'])})"
@@ -446,10 +474,10 @@ def main() -> None:
     mc = run_scope(requests)
     for stem in stems:
         path = args.run / "out" / stem / "report.json"
-        reports[stem] = lambda p=path: check_executed(json.loads(p.read_text()), mc)
+        req = requests[stem]
         netlists[stem] = (args.run / f"{stem}.cir").read_text()
-    if column_rows(netlists) != gen.ROWS:
-        raise Bad("the netlists do not have the manifest's column depth")
+        check_protocol(stem, req, netlists[stem])
+        reports[stem] = lambda p=path, r=req: check_executed(json.loads(p.read_text()), r)
     rows, points, soa, identity, errors = analyze(reports, netlists, pins, mc["n"])
 
     now = dt.datetime.now(dt.timezone.utc)

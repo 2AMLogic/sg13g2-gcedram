@@ -132,18 +132,24 @@ decision record; the threshold and method are not to be relaxed to keep it.
 |---|---|
 | Target clock | 50 MHz (20 ns) |
 | Refresh period (maximum time between rewrites of any row) | ≤ 15 µs = 0.5 × `T_ret,worst` |
-| Refresh bandwidth overhead | ≤ 5 % (≤ 2 % is a target) |
+| Refresh bandwidth overhead per aligned 700-cycle frame | ≤ 5 % (≤ 2 % is a target) |
 
 Scheduling assumptions that the refresh controller must meet:
 
 - One burst refreshes both banks at the same time, each with its own sense
   amplifiers and write-back path.
-- A bank's read port and write port work in the same cycle on different rows:
-  cycle `n` reads row `n` while writing back row `n − 1`. A burst is 33 cycles
-  (660 ns) and blocks both external ports throughout.
-- Bursts are scheduled every 14 µs (700 cycles) and may start up to 1 µs late,
-  never accumulating, so no row waits more than 15 µs.
-- Overhead is 33 / 700 = **4.71 %**. A period below 13.2 µs would exceed 5 %.
+- Each bank reads rows 0 through 31 in order and writes each row back one cycle
+  after its read. The read and write ports operate concurrently on different
+  rows. A burst lasts 33 cycles (660 ns) and blocks both external ports throughout.
+- Count rising edges from zero at the first edge of normal operation after reset.
+  Frame `k` comprises edges `700k` through `700k + 699`, inclusive. Its burst
+  starts on one of edges `700k` through `700k + 50`. Each row has a fixed
+  write-back offset in the burst, so successive rewrites are at most 750 cycles
+  (15 µs) apart.
+- Apply the 5 % overhead limit to **each aligned 700-cycle frame**. Count each
+  edge with `ready` low once, regardless of traffic on either port. All 33
+  blocked edges fall inside their frame, giving 33 / 700 = **4.71 %**. A late
+  burst followed by an on-time burst can put their starts 650 cycles apart.
 - Write-back restores the stored polarity (the read is inverting).
 
 Read timing within 20 ns: RBL precharge released 1 ns before the RWL edge,
@@ -156,11 +162,15 @@ Both ports share one synchronous, registered output, `ready`.
 
 - A read or write request is **accepted** on a rising clock edge at which that
   port's request is asserted and `ready` is high.
-- At an edge where `ready` is low, neither port accepts. The request has no
-  effect: nothing is written, no read data is returned, and nothing is queued.
-  The caller holds the request, or issues it again, until an edge accepts it.
+- If both ports are accepted for the same word on one edge, the write stores
+  the full 64-bit word and the read returns that new word. Its response follows
+  the same `rvalid` and ordering rules as every other accepted read.
+- At an edge where `ready` is low, neither port accepts or queues a request.
+  A stalled write leaves memory unchanged and a stalled read generates no
+  response. The caller holds the request, or issues it again, until accepted.
 - `ready` is low for exactly the 33 cycles of each burst. An access accepted
-  before it falls completes normally and is not disturbed by the burst.
+  before it falls completes normally. Its read response may assert `rvalid`
+  during the burst.
 - Requests are accepted again from the first edge at which `ready` is high.
 - Read data is flagged by a `rvalid` output, once per accepted read and in order.
   The read latency is left to the macro design.
@@ -177,4 +187,5 @@ The caller gets no advance notice of a burst and must not predict one from the
 | Capacitance extraction | interior bit of the repeating tile, nominal | full macro with wire resistance and corners |
 | Post-extraction loaded-column read margin ≥ 100 mV over section 5 | cell capacitances in a schematic column | extracted column with real drivers, precharge, sense amplifier and reference |
 | Terminal SOA | column bench | all macro devices, including drivers and rail generators |
-| Refresh schedule, overhead and port handshake | arithmetic above | RTL verification of the controller, including requests presented while `ready` is low |
+| Refresh schedule and overhead | section 6 cycle counts | RTL checks one 33-cycle burst per aligned 700-cycle frame, counts blocked edges, and checks the 750-cycle rewrite deadline for every row at both extremes of burst start delay |
+| Port handshake | section 6 interface contract | RTL checks acceptance and ordered read responses across stalls. A same-address read/write with `ready` high returns the new word and updates memory. With `ready` low, neither request is accepted. |

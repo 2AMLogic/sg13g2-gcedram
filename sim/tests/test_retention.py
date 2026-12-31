@@ -7,6 +7,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 SIM = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SIM / "retention"))
@@ -111,6 +112,10 @@ class Retention(unittest.TestCase):
         margins = [0.5, 0.5, 0.0] + [0.5] * (n - 3)
         self.assertEqual(analyze.retention(margins), (gen.READ_TIMES[1], gen.READ_TIMES[2]))
 
+    def test_last_passing_read_is_reported_at_its_tested_time(self):
+        point = {"retention_s": 29.6e-6, "first_fail_s": None}
+        self.assertEqual(analyze.ret_text(point), "29.6 us (all evaluated reads passed)")
+
 
 class Completeness(unittest.TestCase):
     REQUIRED = {"a", "b"}
@@ -168,10 +173,26 @@ class Scope(unittest.TestCase):
             analyze.run_scope(requests)
 
     def test_a_report_run_with_another_seed_is_refused(self):
-        mc = gen.request("gc3t_lv", 1.2, "n.cir", 3, 7)["monte_carlo"]
-        analyze.check_executed({"environment": {"monte_carlo": dict(mc)}}, mc)
-        with self.assertRaises(analyze.Bad):
-            analyze.check_executed({"environment": {"monte_carlo": {**mc, "seed": 8}}}, mc)
+        req = gen.request("gc3t_lv", 1.2, "n.cir", 3, 7)
+        env = {"monte_carlo": dict(req["monte_carlo"]),
+               "request_identity": analyze.request_identity(req)}
+        analyze.check_executed({"environment": env}, req)
+        env["monte_carlo"]["seed"] = 8
+        with self.assertRaisesRegex(analyze.Bad, "seed or scope"):
+            analyze.check_executed({"environment": env}, req)
+
+    def test_recorded_request_identity_binds_the_sample_instants(self):
+        record = gen.HERE / "records/20261230-220759-4af452b/record.json"
+        meta = json.loads(record.read_text())
+        stem = gen.stem("gc3t_lv", 1.2)
+        req = gen.request("gc3t_lv", 1.2, f"{stem}.cir", meta["samples"], meta["seed"])
+        env = {"monte_carlo": req["monte_carlo"],
+               "request_identity": meta["runs"][stem]["request_identity"]}
+        analyze.check_executed({"environment": env}, req)
+        card = next(m for m in req["measurements"] if m["name"] == "rbl0s2_d0h1")
+        card["spice"] = ".meas tran rbl0s2_d0h1 find v(rbl_d0h1) at=1.9e-8"
+        with self.assertRaisesRegex(analyze.Bad, "another request"):
+            analyze.check_executed({"environment": env}, req)
 
 
 class Manifest(unittest.TestCase):
@@ -201,6 +222,55 @@ class Manifest(unittest.TestCase):
     def test_a_run_without_a_manifest_is_refused(self):
         with self.assertRaises(analyze.Bad):
             analyze.load_scope(self.run_dir)
+
+    def test_a_changed_hold_with_the_same_read_count_is_refused(self):
+        gen.ROWS, gen.READ_TIMES = 32, (10e-9,)
+        gen.write_all(self.run_dir, 2, 7, candidates=("gc3t_lv",))
+        path = self.run_dir / gen.MANIFEST
+        manifest = json.loads(path.read_text())
+        manifest["read_times_s"] = [30e-6]
+        path.write_text(json.dumps(manifest))
+        with patch.object(sys, "argv", ["analyze.py", str(self.run_dir)]):
+            with self.assertRaisesRegex(analyze.Bad, "gc3t_lv_1.08v:.*read stimulus"):
+                analyze.main()
+
+    def test_sample_cards_and_transient_are_checked_for_each_job(self):
+        gen.ROWS, gen.READ_TIMES = 4, (10e-9, 40e-9)
+        paths = gen.write_all(self.run_dir, 2, 7, candidates=("gc3t_lv",))
+        path = paths[-1]
+        req = json.loads(path.read_text())
+        with patch.object(sys, "argv", ["analyze.py", str(self.run_dir)]):
+            card = next(m for m in req["measurements"] if m["name"] == "rbl0s2_d0h1")
+            correct = card["spice"]
+            card["spice"] = ".meas tran rbl0s2_d0h1 find v(rbl_d0h1) at=1.9e-8"
+            path.write_text(json.dumps(req))
+            with self.assertRaisesRegex(analyze.Bad, "gc3t_lv_1.32v: measurement"):
+                analyze.main()
+            card["spice"] = correct
+            req["analysis"]["args"] = "1n 48n 0 0.001"
+            path.write_text(json.dumps(req))
+            with self.assertRaisesRegex(analyze.Bad, "gc3t_lv_1.32v:.*transient"):
+                analyze.main()
+
+    def test_invalid_read_times_are_rejected_before_any_output(self):
+        dest = self.run_dir / "jobs"
+        for times in ((), (0,), (-1e-9,), (1e-12,), (float("nan"),),
+                      (10e-9, float("inf")), (10e-9, 10e-9), (20e-9, 10e-9),
+                      (10e-9, 20e-9), (10e-9, 29.05e-9), (10e-9, 29.06e-9), (1e8,)):
+            gen.READ_TIMES = times
+            with self.subTest(times):
+                with self.assertRaises(ValueError):
+                    gen.write_all(dest, 2, 7)
+                self.assertFalse(dest.exists())
+
+    def test_closest_distinct_read_pulses_are_accepted(self):
+        # The first release coincides with the end of reference sampling.
+        # The second starts one minbreak after precharge finishes turning on.
+        gen.ROWS, gen.READ_TIMES = 4, (1.05e-9, 20.12e-9)
+        paths = gen.write_all(self.run_dir, 2, 7, candidates=("gc3t_lv",))
+        path = paths[0]
+        analyze.check_protocol(path.stem, json.loads(path.read_text()),
+                               path.with_suffix(".cir").read_text())
 
     def test_nonpositive_depth_is_refused(self):
         for rows in (0, -1):

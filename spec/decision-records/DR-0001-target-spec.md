@@ -48,8 +48,8 @@ fits the 20 ns clock, so it is selected.
 
 ## Organization
 
-Refresh overhead is what limits the column depth. With period `T` = 14 µs, a
-20 ns clock and one row per cycle after the first:
+Refresh overhead limits the column depth. The table counts blocked cycles per
+aligned 14 µs frame, with a 20 ns clock and one row per cycle after the first.
 
 | Organization | Burst | Overhead |
 |---|---|---|
@@ -85,18 +85,25 @@ Refresh overhead is what limits the column depth. With period `T` = 14 µs, a
   reads once after 30 µs. It passes, with margins 0.3 to 11 mV below E3's (worst
   669 mV against 670 mV). Both are therefore part of the definition of
   `T_ret,worst`.
-- **RBL excursion.** Coupling from the RWL edge lifts a released, stored-0 RBL
-  above `VDD` (up to 1.347 V at 1.32 V, E3). The 0 V to `VDD` row is a driver
-  and precharge level; the floating line is held to terminal SOA instead of a
-  separate node bound.
+- **RBL excursion.** At `VDD` = 1.32 V and −0.3 V idle WWL, E3 records a
+  released RBL peak of 1.3470 V on the stored-1 column (`rbl_d1h1-0`) and
+  1.3325 V on the stored-0 column (`rbl_d0h1-0`). Both lines couple to the
+  RWL edge. The drive and precharge levels and the terminal SOA requirement
+  for the released line are specified in section 3 of the target spec.
+  [E3 terminal peaks](../../sim/retention/records/20261231-022733-39d88a9/soa.csv.gz)
 - **Refresh handshake.** A caller cannot infer a burst from the schedule because
   its start may move, so the ports expose `ready`. Queueing requests inside the
   macro was not chosen: 33 cycles of traffic on two ports would need storage that
-  is not otherwise required.
-- **WWL rails.** −0.3 V is needed for retention. At 1.32 V the largest recorded
-  stress is 1.623 V against 1.65 V, only 27 mV of headroom, mostly on pairs
-  limited by project convention. Rail regulation is a design risk; the
-  generators' area and power are unmeasured.
+  is not otherwise required. When both ports accept the same address, the write
+  data is already available to supply the read response. This gives callers a
+  deterministic result without depending on the analog read during that write.
+- **WWL rails.** −0.3 V is needed for retention. At `VDD` = 1.32 V, the
+  selected E3 configuration peaks at 1.6235 V between WWL and SN on the
+  stored-0 write transistor `Xmw_d0h1` (pair `sn_d0h1-wwl_d0h1`). WWL is its
+  gate and SN its source, leaving about 27 mV against the documented 1.65 V
+  LV `|VGS|` limit. Rail regulation is a design risk. The generators' area
+  and power are unmeasured.
+  [E3 transistor terminals](../../sim/retention/records/20261231-022733-39d88a9/gc3t_lv_1.32v.cir.gz)
 - **Refresh.** 0.5 × 30 µs = 15 µs. The factor of two is derating, not a
   statistical analysis.
 

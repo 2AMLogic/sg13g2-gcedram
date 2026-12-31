@@ -24,10 +24,18 @@ margins (`points.json.gz`), SOA peaks (`soa.csv.gz`) and the run identity
 
 `gen.py --rows 32 --candidates gc3t_lv` produces the 32-row run. Adding
 `--read-times 30e-6` replaces the sequence of reads with a single read after an
-uninterrupted 30 µs hold.
+uninterrupted 30 µs hold. Hold times are finite and measured from the end of
+the write sequence. The first precharge release must follow reference sampling
+(first hold at least 1.05 ns). Between reads, precharge finishes turning on
+18.05 ns after the preceding RWL edge and starts releasing 1 ns before the next
+one. Allow at least the simulator's 20 ps minimum breakpoint spacing between
+those events (at least 19.07 ns between reads), at the precision of the deck.
 
-`gen.py` writes `manifest.json` (candidates, rows, read times). `analyze.py`
-refuses a run without it, or one missing any job of an intended candidate.
+`gen.py` writes the intended candidates, row count and hold times to
+`manifest.json`. For every candidate and supply, `analyze.py` regenerates the
+expected deck from that manifest and checks the local deck, transient stop and
+measurement cards. It matches the local inputs to the simulator report's
+`netlist_sha256` and `request_identity` before publishing a retention bound.
 
 Needs the pinned PDK ([../README.md](../README.md)); its files are staged with
 each job, so the worker runs exactly the hash-pinned models. The grid goes to

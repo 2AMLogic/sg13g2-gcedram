@@ -10,7 +10,9 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import re
+from decimal import Decimal
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -137,6 +139,34 @@ def fet_line(name, nodes, model, length, geom) -> str:
 WRITE_END = 8e-9   # WWL is back at the hold level and WBL has moved; t_r counts from here
 
 
+def read_pulses(read_times):
+    """Wordline and precharge breakpoints in seconds, checked at deck precision."""
+    if not read_times:
+        raise ValueError("read times must include at least one hold")
+    pulses = []
+    # Compare the timestamps ngspice receives, including its minimum breakpoint spacing.
+    minbreak = Decimal(fmt(MINBREAK))
+    reference_end = Decimal(fmt(REF_SAMPLE + EDGE))
+    previous = Decimal(0)
+    for hold in read_times:
+        if type(hold) not in (int, float) or not math.isfinite(hold) or hold <= 0:
+            raise ValueError("read times must be finite positive numbers")
+        start = WRITE_END + hold
+        rwl = (start, start + EDGE, start + 17e-9, start + 17e-9 + EDGE)
+        pre = (start - 1e-9, start - 1e-9 + EDGE, start + 18e-9, start + 18e-9 + EDGE)
+        if Decimal(fmt(pre[0])) < reference_end:
+            raise ValueError("the first release must follow the reference-cell sample")
+        sense = [start + delay for delay in SENSE_DELAYS]
+        for t in (*pre[:2], *rwl[:2], *sense, *rwl[2:], *pre[2:]):
+            stamp = Decimal(fmt(t))
+            if stamp - previous < minbreak:
+                raise ValueError("read times must separate release, sense, reset and "
+                                 f"precharge events by at least {fmt(MINBREAK)} s")
+            previous = stamp
+        pulses.append((rwl, pre))
+    return pulses
+
+
 def netlist(candidate: str, vdd: float) -> str:
     topo, write_model, write_l, boost = CANDIDATES[candidate]
     bit = load_bit(candidate)
@@ -150,12 +180,9 @@ def netlist(candidate: str, vdd: float) -> str:
     rwl_idle, rwl_on = (vdd, 0.0) if topo == "2t" else (0.0, vdd)
     rwl = [(0, rwl_idle)]
     pre = [(0, 1.0)]
-    for t in READ_TIMES:
-        t0 = WRITE_END + t
-        pre += [(t0 - 1e-9, 1.0), (t0 - 1e-9 + EDGE, 0.0),
-                (t0 + 18e-9, 0.0), (t0 + 18e-9 + EDGE, 1.0)]
-        rwl += [(t0, rwl_idle), (t0 + EDGE, rwl_on),
-                (t0 + 17e-9, rwl_on), (t0 + 17e-9 + EDGE, rwl_idle)]
+    for rwl_times, pre_times in read_pulses(READ_TIMES):
+        rwl.extend(zip(rwl_times, (rwl_idle, rwl_on, rwl_on, rwl_idle)))
+        pre.extend(zip(pre_times, (1.0, 0.0, 0.0, 1.0)))
     lines.append(pwl("Vrwl", "rwl", rwl))
     lines.append(f"Vrwlu rwlu 0 {fmt(rwl_idle)}")
     lines.append(pwl("Vpre", "pre", pre))
@@ -342,6 +369,11 @@ def measurements() -> list[dict]:
     return out
 
 
+def transient_analysis() -> dict:
+    stop = WRITE_END + READ_TIMES[-1] + 30e-9
+    return {"kind": "tran", "args": f"1n {fmt(stop)} 0 {fmt(TMAX)}"}
+
+
 def request(candidate: str, vdd: float, netlist_name: str, samples: int, seed: int,
             processes=PROCESSES, temps=TEMPS) -> dict:
     lv = "libs.tech/ngspice/models/cornerMOSlv.lib"
@@ -358,8 +390,7 @@ def request(candidate: str, vdd: float, netlist_name: str, samples: int, seed: i
             "temperature_c": list(temps),
         },
         "monte_carlo": {"n": samples, "seed": seed, "vary": "mismatch", "seed_scope": "point"},
-        "analysis": {"kind": "tran",
-                     "args": f"1n {fmt(WRITE_END + READ_TIMES[-1] + 30e-9)} 0 {fmt(TMAX)}"},
+        "analysis": transient_analysis(),
         "measurements": measurements() + soa_measurements(netlist(candidate, vdd)),
         "options": {
             "osdi_preload": ["$PDK_ROOT/ihp-sg13g2/libs.tech/ngspice/osdi/psp103.osdi"],
@@ -380,6 +411,7 @@ def write_all(out: Path, samples: int, seed: int, candidates=tuple(CANDIDATES),
               **kw) -> list[Path]:
     if ROWS < 1:
         raise ValueError(f"column depth must be at least 1 row, not {ROWS}")
+    read_pulses(READ_TIMES)  # Validate the entire schedule before writing the manifest or jobs.
     out.mkdir(parents=True, exist_ok=True)
     # The intended scope, so that the reducer can tell a missing job from a
     # job that was never asked for.
@@ -408,11 +440,10 @@ if __name__ == "__main__":
                     help="hold times of the successive reads (s); one value gives a "
                          "first read after an uninterrupted hold")
     args = ap.parse_args()
-    if args.rows < 1:
-        ap.error("--rows must be at least 1")
-    times = args.read_times
-    if times[0] <= 0 or any(b <= a for a, b in zip(times, times[1:])):
-        ap.error("--read-times must be positive and increasing")
-    ROWS, READ_TIMES = args.rows, tuple(times)
-    for p in write_all(args.out, args.samples, args.seed, candidates=args.candidates):
+    ROWS, READ_TIMES = args.rows, tuple(args.read_times)
+    try:
+        paths = write_all(args.out, args.samples, args.seed, candidates=args.candidates)
+    except ValueError as err:
+        ap.error(str(err))
+    for p in paths:
         print(p)
