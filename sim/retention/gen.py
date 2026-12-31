@@ -25,6 +25,7 @@ HOLD_LEVELS = (0.0, -0.3)            # unselected / idle WWL level (V)
 READ_TIMES = (10e-9, 40e-9, 100e-9, 300e-9, 1e-6, 3e-6, 10e-6, 30e-6,
               100e-6, 300e-6, 1e-3, 3e-3, 10e-3, 30e-3, 100e-3)
 SENSE_DELAYS = (1e-9, 4e-9, 16e-9)   # after the RWL edge
+MANIFEST = "manifest.json"
 C_SA = 2e-15                         # assumed sense-amplifier input load (F)
 EDGE = 50e-12
 REF_SAMPLE = 8e-9   # reference-cell level is held from here (WWL idle since 6.05 ns)
@@ -377,7 +378,13 @@ def stem(candidate: str, vdd: float) -> str:
 
 def write_all(out: Path, samples: int, seed: int, candidates=tuple(CANDIDATES),
               **kw) -> list[Path]:
+    if ROWS < 1:
+        raise ValueError(f"column depth must be at least 1 row, not {ROWS}")
     out.mkdir(parents=True, exist_ok=True)
+    # The intended scope, so that the reducer can tell a missing job from a
+    # job that was never asked for.
+    (out / MANIFEST).write_text(json.dumps(
+        {"candidates": list(candidates), "rows": ROWS, "read_times_s": list(READ_TIMES)}) + "\n")
     paths = []
     for candidate in candidates:
         for vdd in SUPPLIES:
@@ -397,7 +404,15 @@ if __name__ == "__main__":
     ap.add_argument("--seed", type=int, default=20261230)
     ap.add_argument("--rows", type=int, default=ROWS, help="cells on the column")
     ap.add_argument("--candidates", nargs="+", choices=list(CANDIDATES), default=list(CANDIDATES))
+    ap.add_argument("--read-times", nargs="+", type=float, default=list(READ_TIMES),
+                    help="hold times of the successive reads (s); one value gives a "
+                         "first read after an uninterrupted hold")
     args = ap.parse_args()
-    ROWS = args.rows
+    if args.rows < 1:
+        ap.error("--rows must be at least 1")
+    times = args.read_times
+    if times[0] <= 0 or any(b <= a for a, b in zip(times, times[1:])):
+        ap.error("--read-times must be positive and increasing")
+    ROWS, READ_TIMES = args.rows, tuple(times)
     for p in write_all(args.out, args.samples, args.seed, candidates=args.candidates):
         print(p)

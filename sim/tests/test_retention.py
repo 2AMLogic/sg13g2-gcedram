@@ -4,6 +4,7 @@ import copy
 import hashlib
 import json
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -171,6 +172,41 @@ class Scope(unittest.TestCase):
         analyze.check_executed({"environment": {"monte_carlo": dict(mc)}}, mc)
         with self.assertRaises(analyze.Bad):
             analyze.check_executed({"environment": {"monte_carlo": {**mc, "seed": 8}}}, mc)
+
+
+class Manifest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.run_dir = Path(self.tmp.name)
+        saved = gen.ROWS, gen.READ_TIMES
+        self.addCleanup(lambda: (setattr(gen, "ROWS", saved[0]),
+                                 setattr(gen, "READ_TIMES", saved[1])))
+
+    def test_an_intentional_single_candidate_run_is_complete(self):
+        gen.ROWS = 4
+        gen.write_all(self.run_dir, 2, 7, candidates=("gc3t_lv",))
+        gen.ROWS = 64
+        candidates, stems = analyze.load_scope(self.run_dir)
+        self.assertEqual((candidates, len(stems), gen.ROWS), (["gc3t_lv"], 3, 4))
+
+    def test_a_default_run_missing_a_whole_candidate_is_refused(self):
+        gen.ROWS = 4
+        gen.write_all(self.run_dir, 2, 7)
+        for path in self.run_dir.glob("gc2t_lv_*"):
+            path.unlink()
+        with self.assertRaisesRegex(analyze.Bad, "gc2t_lv_1.08v"):
+            analyze.load_scope(self.run_dir)
+
+    def test_a_run_without_a_manifest_is_refused(self):
+        with self.assertRaises(analyze.Bad):
+            analyze.load_scope(self.run_dir)
+
+    def test_nonpositive_depth_is_refused(self):
+        for rows in (0, -1):
+            gen.ROWS = rows
+            with self.subTest(rows), self.assertRaises(ValueError):
+                gen.write_all(self.run_dir, 2, 7)
 
 
 class Identity(unittest.TestCase):

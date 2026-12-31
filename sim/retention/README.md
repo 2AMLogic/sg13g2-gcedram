@@ -12,7 +12,7 @@ with MOS mismatch Monte Carlo.
 
 A record is only as good as its latest successor: an earlier record stays as
 evidence, and the newest `summary.md` says what it replaces. `analyze.py` takes
-samples and seed from the nine requests, which must agree. An absent,
+samples and seed from the requests, which must agree. An absent,
 duplicated, errored or non-finite run yields a record marked INCOMPLETE, with
 diagnostics and no worst-case or SOA conclusion, and a non-zero exit.
 
@@ -22,7 +22,12 @@ margins (`points.json.gz`), SOA peaks (`soa.csv.gz`) and the run identity
 
 ## Run
 
-`gen.py --rows 32 --candidates gc3t_lv` produces the 32-row run.
+`gen.py --rows 32 --candidates gc3t_lv` produces the 32-row run. Adding
+`--read-times 30e-6` replaces the sequence of reads with a single read after an
+uninterrupted 30 µs hold.
+
+`gen.py` writes `manifest.json` (candidates, rows, read times). `analyze.py`
+refuses a run without it, or one missing any job of an intended candidate.
 
 Needs the pinned PDK ([../README.md](../README.md)); its files are staged with
 each job, so the worker runs exactly the hash-pinned models. The grid goes to

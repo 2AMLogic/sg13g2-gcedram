@@ -161,6 +161,29 @@ def run_scope(requests: dict) -> dict:
     return first["monte_carlo"]
 
 
+def load_scope(run: Path) -> tuple[list, list]:
+    """Set the column depth and read times from the manifest; return candidates and stems.
+
+    Every job of every intended candidate must be present, whatever files survive.
+    """
+    path = run / gen.MANIFEST
+    if not path.exists():
+        raise Bad(f"{path} is missing: the intended scope of the run is unknown")
+    scope = json.loads(path.read_text())
+    candidates, rows = scope["candidates"], scope["rows"]
+    if not candidates or set(candidates) - set(gen.CANDIDATES):
+        raise Bad(f"bad candidate set {candidates}")
+    if rows < 1:
+        raise Bad(f"bad column depth {rows}")
+    stems = [gen.stem(c, v) for c in candidates for v in gen.SUPPLIES]
+    missing = [f"{s}.{ext}" for s in stems for ext in ("json", "cir")
+               if not (run / f"{s}.{ext}").exists()]
+    if missing:
+        raise Bad(f"intended jobs are missing: {', '.join(missing)}")
+    gen.ROWS, gen.READ_TIMES = rows, tuple(scope["read_times_s"])
+    return candidates, stems
+
+
 def check_executed(report: dict, mc: dict) -> dict:
     """The seed and sampling the job ran must be the ones its request states."""
     ran = report["environment"]["monte_carlo"]
@@ -392,10 +415,13 @@ def summary(points: list, soa: dict, errors: list, meta: dict) -> str:
 
 
 def limits_text(rows: int) -> str:
+    reads = ("One read only, after an uninterrupted hold." if len(gen.READ_TIMES) == 1 else
+             "Reads are non-restoring and sequential on one storage node, so a later read "
+             "follows the earlier ones.")
     return f"""## Assumptions and limits
 
 - One protocol, not an optimised one: write 5 ns (WWL to VDD + 0.3 V LV, VDD + 1.2 V HV), then WBL held at the level opposite the stored bit; RBL precharged to VDD through a switch, released 1 ns before the read wordline edge; sensed 1, 4 and 16 ns after it. Sense-amplifier load 2 fF (assumed). Ideal wordline, bitline and supply drivers.
-- Reads are non-restoring and sequential on one storage node, so a later read follows the earlier ones.
+- {reads}
 - {rows} rows: the selected cell and {rows - 1} unselected read devices with individual mismatch. Unselected storage nodes are held at the level written into a reference "1" cell (2T data-1 column: clamps RBL; 3T data-0 column: stack leakage) or at 0 V. The reference cell has the same write, storage and read transistors and extracted capacitances as a real one, its RBL side held at VDD. Their write devices are not instantiated (they load only the ideally driven WBL).
 - Capacitances: Magic control extraction of the interior bit (#7), nominal only, no capacitance corners, temperature or mismatch, no contact coupling; neighbour storage nodes and lines are treated as AC ground, except that the RBL coupling to the selected RWL is kept between those two driven nodes; no wire resistance. Diffusion area and perimeter are the drawn ones.
 - No adjacent-column coupling, no alternating-WBL activity during hold (the static opposite level is used), no supply noise, no sense-amplifier offset (the 100 mV threshold stands in for it).
@@ -414,9 +440,7 @@ def main() -> None:
     ap.add_argument("run", type=Path, help="directory with the netlists, requests and out/")
     args = ap.parse_args()
     pins = json.loads((HERE.parent / "pdk.json").read_text())["model_sha256"]
-    candidates = [c for c in gen.CANDIDATES
-                  if any((args.run / f"{gen.stem(c, v)}.json").exists() for v in gen.SUPPLIES)]
-    stems = [gen.stem(c, v) for c in candidates for v in gen.SUPPLIES]
+    candidates, stems = load_scope(args.run)
     reports, netlists = {}, {}
     requests = {s: json.loads((args.run / f"{s}.json").read_text()) for s in stems}
     mc = run_scope(requests)
@@ -424,7 +448,8 @@ def main() -> None:
         path = args.run / "out" / stem / "report.json"
         reports[stem] = lambda p=path: check_executed(json.loads(p.read_text()), mc)
         netlists[stem] = (args.run / f"{stem}.cir").read_text()
-    gen.ROWS = column_rows(netlists)
+    if column_rows(netlists) != gen.ROWS:
+        raise Bad("the netlists do not have the manifest's column depth")
     rows, points, soa, identity, errors = analyze(reports, netlists, pins, mc["n"])
 
     now = dt.datetime.now(dt.timezone.utc)
