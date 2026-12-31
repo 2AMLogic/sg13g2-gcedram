@@ -12,7 +12,7 @@ Nothing here is a silicon measurement.
 |---|---|
 | Usable capacity | 4096 bit: 64 words × 64 bit |
 | Array | 2 banks, each 32 rows × 64 columns; 32 cells per bitline |
-| Ports | Decoupled: one write port (WWL, WBL) and one read port (RWL, RBL); synchronous |
+| Ports | Decoupled: one write port (WWL, WBL) and one read port (RWL, RBL); synchronous, with a `ready` / `rvalid` handshake (section 6) |
 | Read polarity | Single-ended, inverting: a stored 1 discharges the precharged RBL |
 
 A 16 Kb macro is a target.
@@ -30,7 +30,7 @@ the drawn `gc3t_lv` tile of [`layout/bitcell/`](../layout/bitcell/).
 | Core supply `VDD` | 1.2 V ± 10 % (1.08 V to 1.32 V) |
 | WWL, selected (write) | `VDD` + 0.30 V; never above `VDD` + 0.33 V |
 | WWL, idle and unselected | −0.30 V; never below −0.33 V |
-| RWL, WBL, RBL | 0 V to `VDD` |
+| RWL and WBL drive levels; RBL precharge level | 0 V to `VDD` |
 
 The WWL therefore swings 1.68 V, 1.80 V and 1.92 V at 1.08, 1.20 and 1.32 V.
 Both extra rails are required. A 0 V idle WWL is not an allowed operating mode,
@@ -38,6 +38,14 @@ and a single-supply (no boost) macro is a target only.
 The 0.03 V allowances are SOA ceilings. Retention and read margin are
 evaluated at the nominal WWL levels only, so rail tolerance, ripple and droop
 must be covered by post-layout evidence.
+
+The RBL row bounds what a driver applies, not the node voltage once the line is
+released. A floating RBL is moved by coupling from the RWL edge and may leave
+the 0 V to `VDD` range; its excursion is limited by terminal SOA (below), checked
+on every RBL terminal pair at every accepted timestep, not only at the sense
+instant. In the 32-row record the selected configuration peaks at 1.347 V at
+`VDD` = 1.32 V, against 1.65 V, and goes no lower than −15 mV at any recorded
+sample instant. The sense amplifier and precharge circuit must tolerate this.
 
 ### Terminal SOA
 
@@ -95,6 +103,8 @@ offset, noise and reference error must together fit inside it.
 3. Hold the unfavourable level on WBL after the write.
 4. At each point, retention is the latest evaluated read time at which that read
    and every earlier one meet the margin. No interpolation between read times.
+   A row may also reach its refresh with no intervening read, so the bound must
+   additionally pass as the first and only read after an uninterrupted hold.
 5. `T_ret,worst` is the minimum over the 45 points, for a protocol with no SOA
    violation.
 
@@ -104,6 +114,12 @@ of section 3; RBL precharged to `VDD`; sensed 16 ns after the RWL edge; 2 fF
 assumed sense-amplifier load. It is set at 125 °C (next evaluated time, 100 µs,
 fails). The shortest retention is 3 ms at −40 °C and 1 ms at 27 °C. The worst
 margin up to 30 µs is 670 mV, at `ss`, −40 °C, 1.08 V.
+
+The first read after an uninterrupted 30 µs hold passes at all 45 points
+(record [`20261231-024715-317e11f`](../sim/retention/records/20261231-024715-317e11f/summary.md)):
+worst margin 669 mV at the same point. Its margins are up to 11 mV lower than
+those after seven earlier reads, so the sequential history alone is not
+conservative. Refresh (section 6) is budgeted against both.
 
 This is a schematic-level simulation bound, not a guarantee for 4096 bits: see
 the limitations in DR-0001. 20 µs or more at 85 °C and 125 °C is a target; 85 °C
@@ -134,6 +150,24 @@ Read timing within 20 ns: RBL precharge released 1 ns before the RWL edge,
 sense 16 ns after it, leaving 3 ns for sense resolution and precharge. That
 3 ns has **not** been simulated, nor has a read concurrent with a write.
 
+### Port handshake during refresh
+
+Both ports share one synchronous, registered output, `ready`.
+
+- A read or write request is **accepted** on a rising clock edge at which that
+  port's request is asserted and `ready` is high.
+- At an edge where `ready` is low, neither port accepts. The request has no
+  effect: nothing is written, no read data is returned, and nothing is queued.
+  The caller holds the request, or issues it again, until an edge accepts it.
+- `ready` is low for exactly the 33 cycles of each burst. An access accepted
+  before it falls completes normally and is not disturbed by the burst.
+- Requests are accepted again from the first edge at which `ready` is high.
+- Read data is flagged by a `rvalid` output, once per accepted read and in order.
+  The read latency is left to the macro design.
+
+The caller gets no advance notice of a burst and must not predict one from the
+700-cycle schedule, since the start may move by up to 50 cycles.
+
 ## 7. Physical signoff
 
 | Check | Evidence now | Required from the macro |
@@ -143,4 +177,4 @@ sense 16 ns after it, leaving 3 ns for sense resolution and precharge. That
 | Capacitance extraction | interior bit of the repeating tile, nominal | full macro with wire resistance and corners |
 | Post-extraction loaded-column read margin ≥ 100 mV over section 5 | cell capacitances in a schematic column | extracted column with real drivers, precharge, sense amplifier and reference |
 | Terminal SOA | column bench | all macro devices, including drivers and rail generators |
-| Refresh schedule and overhead | arithmetic above | RTL verification of the controller |
+| Refresh schedule, overhead and port handshake | arithmetic above | RTL verification of the controller, including requests presented while `ready` is low |

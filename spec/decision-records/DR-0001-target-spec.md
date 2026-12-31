@@ -22,6 +22,7 @@ below 3.50 µm²/bit.
 | E1 | [tile record](../../layout/records/20261230-193807-57914d0/summary.md) | area, DRC/LVS, extracted capacitances |
 | E2 | [64-row study](../../sim/retention/records/20261230-220759-4af452b/summary.md) | topology, WWL level, sense time |
 | E3 | [32-row study](../../sim/retention/records/20261231-022733-39d88a9/summary.md) | retention bound, margin and SOA of the selected column |
+| E5 | [32-row uninterrupted hold](../../sim/retention/records/20261231-024715-317e11f/summary.md) | first read of an idle row at 30 µs |
 | E4 | [device smoke](../../sim/device-smoke/records/20261230-165915-f0212ad.md) | model loading, LV gate current, HV model gap |
 
 ## Bitcell alternatives
@@ -73,10 +74,25 @@ Refresh overhead is what limits the column depth. With period `T` = 14 µs, a
 - **Margin threshold.** 100 mV, the value the studies used while provisional. It
   now becomes the requirement. It is an allowance for a sense amplifier that
   does not exist yet, not a measured offset.
-- **Reference feasibility (E3).** Over all samples, PVT points and reads up to
-  30 µs at 16 ns, data 1 is at most 0.388 `VDD` and data 0 at least 0.608 `VDD`.
-  A 0.5 `VDD` reference therefore has at least 0.108 `VDD` (117 mV at 1.08 V) on
-  each side, before reference error and offset.
+- **Reference feasibility (E3, E5).** Over all samples, PVT points and reads up
+  to 30 µs at 16 ns, data 1 is at most 0.389 `VDD` and data 0 at least
+  0.599 `VDD` (the uninterrupted hold of E5 sets the data 0 end). A 0.5 `VDD`
+  reference therefore has at least 0.099 `VDD` (107 mV at 1.08 V) on each side,
+  before reference error and offset.
+- **Read history (E3, E5).** The E3 bench reads one cell repeatedly, so its
+  30 µs read follows seven others, while an idle row reaches refresh unread. The
+  cell couples to RWL and RBL, so neither history was assumed conservative: E5
+  reads once after 30 µs. It passes, with margins 0.3 to 11 mV below E3's (worst
+  669 mV against 670 mV). Both are therefore part of the definition of
+  `T_ret,worst`.
+- **RBL excursion.** Coupling from the RWL edge lifts a released, stored-0 RBL
+  above `VDD` (up to 1.347 V at 1.32 V, E3). The 0 V to `VDD` row is a driver
+  and precharge level; the floating line is held to terminal SOA instead of a
+  separate node bound.
+- **Refresh handshake.** A caller cannot infer a burst from the schedule because
+  its start may move, so the ports expose `ready`. Queueing requests inside the
+  macro was not chosen: 33 cycles of traffic on two ports would need storage that
+  is not otherwise required.
 - **WWL rails.** −0.3 V is needed for retention. At 1.32 V the largest recorded
   stress is 1.623 V against 1.65 V, only 27 mV of headroom, mostly on pairs
   limited by project convention. Rail regulation is a design risk; the
@@ -98,6 +114,9 @@ bit than an SRAM macro at 4 Kb, and nothing here shows otherwise.
 
 - 24 mismatch samples per point and a 32-cell column. It is not a sigma or yield
   claim for 4096 bits, whose tail cells will be worse.
+- Uninterrupted holds were evaluated at 30 µs only; shorter ones are expected to
+  have more margin but are not simulated. Rows read more than seven times
+  between rewrites are not simulated either.
 - Read times are a coarse grid (10, 30, 100 µs …): the failure lies somewhere in
   (30, 100] µs.
 - Nominal capacitance extraction only: no extraction corners, contact coupling,
