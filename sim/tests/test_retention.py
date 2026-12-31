@@ -209,7 +209,10 @@ class Scope(unittest.TestCase):
             analyze.check_executed({"environment": env}, req)
 
     def test_recorded_request_identity_binds_the_sample_instants(self):
-        record = gen.HERE / "records/20261230-220759-4af452b/record.json"
+        record = gen.HERE / "records/20261231-033556-65322f6/record.json"
+        saved = gen.ROWS
+        self.addCleanup(setattr, gen, "ROWS", saved)
+        gen.ROWS = 32
         meta = json.loads(record.read_text())
         stem = gen.stem("gc3t_lv", 1.2)
         req = gen.request("gc3t_lv", 1.2, f"{stem}.cir", meta["samples"], meta["seed"])

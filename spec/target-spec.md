@@ -75,17 +75,22 @@ cell, but it rules out using these models to claim an HV-write improvement.
 ## 4. Area (requirement)
 
 Area per bit at DRC-clean repeating-tile pitch must be **strictly lower than
-3.50 µm²/bit**, the SG13G2 foundry 6T SRAM bitcell.
+3.0067 µm²/bit**, the repeating pitch of the SG13G2 foundry 6T SRAM bitcell
+(2.810 µm × 1.070 µm).
 
 Baseline source: IHP-Open-PDK `v0.3.0`,
 `ihp-sg13g2/libs.ref/sg13g2_sram/gds/RM_IHPSG13_1P_256x32_c2_bm_bist.gds`
 (SHA-256 `e77a4d177e02541fe6c58351008455f9a05a715b504f8e318599f3d41bf5f959`),
-cell `RM_IHPSG13_1P_BITKIT_CELL_SUB`, 1.76 µm × 1.99 µm.
+array `RM_IHPSG13_1P_BITKIT_16x2_SRAM`. Its 32 `RM_IHPSG13_1P_BITKIT_CELL`
+instances sit at x = 1.405 and 4.215 µm and at y steps of 1.070 µm from 0 to
+16.050 µm, and each has six MOS devices in the matching CDL. The 1.76 µm ×
+1.99 µm bounding box of its `BITKIT_CELL_SUB` child is not the cell pitch.
+Edge taps are excluded, as for the eDRAM tile.
 
 The drawn `sg13g2-sram` 6T cell (10.346 µm²/bit, commit `c7ee045`) is
 informational; beating it alone does not meet the requirement. At most 0.65 ×
-the baseline (2.275 µm²/bit) is a target. The current `gc3t_lv` tile is
-1.576 µm²/bit (0.45 ×). Area with periphery is not specified.
+the baseline (1.954 µm²/bit) is a target. The current `gc3t_lv` tile is
+1.576 µm²/bit (0.524 ×). Area with periphery is not specified.
 
 ## 5. Read margin and retention (requirements)
 
@@ -109,14 +114,14 @@ offset, noise and reference error must together fit inside it.
    violation.
 
 **Current bound: `T_ret,worst` = 30 µs**, from the 32-row record
-[`20261231-022733-39d88a9`](../sim/retention/records/20261231-022733-39d88a9/summary.md). Protocol: 5 ns write at the WWL levels
+[`20261231-033556-65322f6`](../sim/retention/records/20261231-033556-65322f6/summary.md). Protocol: 5 ns write at the WWL levels
 of section 3; RBL precharged to `VDD`; sensed 16 ns after the RWL edge; 2 fF
 assumed sense-amplifier load. It is set at 125 °C (next evaluated time, 100 µs,
 fails). The shortest retention is 3 ms at −40 °C and 1 ms at 27 °C. The worst
 margin up to 30 µs is 670 mV, at `ss`, −40 °C, 1.08 V.
 
 The first read after an uninterrupted 30 µs hold passes at all 45 points
-(record [`20261231-024715-317e11f`](../sim/retention/records/20261231-024715-317e11f/summary.md)):
+(record [`20261231-033557-65322f6`](../sim/retention/records/20261231-033557-65322f6/summary.md)):
 worst margin 669 mV at the same point. Its margins are up to 11 mV lower than
 those after seven earlier reads, so the sequential history alone is not
 conservative. Refresh (section 6) is budgeted against both.

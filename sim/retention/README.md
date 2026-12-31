@@ -37,6 +37,11 @@ expected deck from that manifest and checks the local deck, transient stop and
 measurement cards. It matches the local inputs to the simulator report's
 `netlist_sha256` and `request_identity` before publishing a retention bound.
 
+Each deck also measures one corner-section parameter of the LV and of the HV
+library (`sec_lv`, `sec_hv`). A unit whose values do not match its process label
+makes the run incomplete. The simulator report is not relied on for this: the
+fleet runner used so far does not say which sections a unit ran.
+
 Needs the pinned PDK ([../README.md](../README.md)); its files are staged with
 each job, so the worker runs exactly the hash-pinned models. The grid goes to
 the Spot batch fleet; do not run it locally.
