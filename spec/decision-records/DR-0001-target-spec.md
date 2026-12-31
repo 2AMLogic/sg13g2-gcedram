@@ -1,6 +1,6 @@
 # DR-0001: target specification
 
-Status: proposed
+Status: RATIFIED
 Date: 2026-12-31
 Issue: #1
 Specification: [`spec/target-spec.md`](../target-spec.md)

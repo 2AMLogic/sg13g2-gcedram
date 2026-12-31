@@ -1,6 +1,6 @@
 # sg13g2-gcedram target specification
 
-Status: proposed
+Status: RATIFIED
 
 Rationale, alternatives and evidence: [DR-0001](decision-records/DR-0001-target-spec.md).
 A "requirement" binds the design. A "target" is a goal that no result here has to meet.
