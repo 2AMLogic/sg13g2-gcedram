@@ -166,17 +166,14 @@ def _expand(path: str) -> Path:
     return Path(os.path.abspath(os.path.expandvars(os.path.expanduser(path))))
 
 
-def _load_config(sim_dir: Path) -> dict:
-    """Merge ``sim/pdk.json`` with ``sim/pdk.local.json`` (local wins)."""
-    config: dict = {}
-    for name in (CONFIG_FILENAME, LOCAL_CONFIG_FILENAME):
-        candidate = sim_dir / name
-        if candidate.is_file():
-            try:
-                config.update(json.loads(candidate.read_text()))
-            except json.JSONDecodeError as exc:  # pragma: no cover - config typo
-                raise PdkConfigError(f"{candidate} is not valid JSON: {exc}") from exc
-    return config
+def _read_config(path: Path) -> dict:
+    """Parse one optional config file; ``{}`` when it does not exist."""
+    if not path.is_file():
+        return {}
+    try:
+        return json.loads(path.read_text())
+    except json.JSONDecodeError as exc:  # pragma: no cover - config typo
+        raise PdkConfigError(f"{path} is not valid JSON: {exc}") from exc
 
 
 def _require_config(config: dict, key: str, path_hint: Path) -> str:
@@ -195,11 +192,12 @@ def _is_valid_variant_dir(path: Path, model_lib_rels: tuple[str, ...]) -> bool:
 def find_pdk(sim_dir: Path | None = None) -> Pdk:
     """Locate a PDK install, or raise :class:`PdkNotFound` / :class:`PdkConfigError`."""
     sim_dir = sim_dir or SIM_DIR
-    config = _load_config(sim_dir)
-    # Integrity pins come from the committed file only: a local override may
+    # Read each file once, so discovery defaults and pins share one snapshot.
+    committed = _read_config(sim_dir / CONFIG_FILENAME)
+    config = dict(committed)
+    config.update(_read_config(sim_dir / LOCAL_CONFIG_FILENAME))  # local wins
+    # Integrity pins come from ``committed`` only: a local override may
     # relocate the PDK, never redefine what counts as the pinned release.
-    committed_path = sim_dir / CONFIG_FILENAME
-    committed = json.loads(committed_path.read_text()) if committed_path.is_file() else {}
 
     name = _require_config(config, "name", sim_dir)
     model_lib_rels = tuple(_require_config(config, "model_libs", sim_dir))

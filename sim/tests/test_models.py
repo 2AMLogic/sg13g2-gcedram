@@ -6,10 +6,12 @@ without them.
 
 import dataclasses
 import json
+import os
 import shutil
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from sim.harness import integrity
 from sim.harness.corners import CORNERS, PvtPoint
@@ -18,6 +20,40 @@ from sim.harness.runner import run_point
 from sim.harness.testbench import load
 
 SIM = Path(__file__).resolve().parents[1]
+
+
+class ConfigDiscovery(unittest.TestCase):
+    def test_tracked_config_is_read_once_and_alone_supplies_the_pins(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            sim = Path(tmp)
+            variant = sim / "store" / "local-variant"
+            variant.mkdir(parents=True)
+            (variant / "m.lib").touch()
+            pins = {"osdi": ["tracked.osdi"], "model_sha256": {"m.lib": "tracked"},
+                    "va_sha256": {"m.va": "tracked"}}
+            (sim / "pdk.json").write_text(json.dumps({
+                "name": "fixture", "default_variant": "tracked-variant",
+                "model_libs": ["m.lib"], **pins}))
+            (sim / "pdk.local.json").write_text(json.dumps({
+                "default_variant": "local-variant",
+                "search_roots": [str(sim / "store")],
+                "osdi": ["local.osdi"], "model_sha256": {"m.lib": "local"},
+                "va_sha256": {"m.va": "local"}}))
+            read_text = Path.read_text
+            reads = []
+
+            def counting(path, *args, **kwargs):
+                reads.append(path.name)
+                return read_text(path, *args, **kwargs)
+
+            with mock.patch.dict(os.environ, clear=True), \
+                    mock.patch.object(Path, "read_text", counting):
+                pdk = find_pdk(sim)
+        self.assertEqual(reads.count("pdk.json"), 1)
+        self.assertEqual(pdk.path, variant)
+        self.assertEqual(pdk.osdi_names, ("tracked.osdi",))
+        self.assertEqual(pdk.model_sha256, (("m.lib", "tracked"),))
+        self.assertEqual(pdk.va_sha256, (("m.va", "tracked"),))
 
 
 class PlantedFaults(unittest.TestCase):
