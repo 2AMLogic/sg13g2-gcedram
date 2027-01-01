@@ -58,7 +58,8 @@ line says whether it is ratified, and
 [DR-0001](spec/decision-records/DR-0001-target-spec.md) records why. In short: a
 4 Kb (64 × 64) 1W1R macro of all-`sg13_lv` 3T gain cells, −40 to 125 °C,
 1.2 V ± 10 % with −0.3 V / `VDD` + 0.3 V write-wordline rails, 30 µs worst-case
-retention (simulation bound), refresh every 15 µs at most, 50 MHz.
+retention (simulation bound), refresh every 15 µs at most, 50 MHz (conditional on
+a refresh pipeline that is not yet simulated).
 
 A spec change needs a decision record and goes through a PR reviewed by a
 separate EE reviewer and a separate market reviewer, neither the author of the

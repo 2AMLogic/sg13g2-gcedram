@@ -22,8 +22,8 @@ below 3.0067 µm²/bit.
 | E1 | [tile record](../../layout/records/20261230-193807-57914d0/summary.md) | area, DRC/LVS, extracted capacitances |
 | E2 | [64-row study](../../sim/retention/records/20261230-220759-4af452b/summary.md) | topology, WWL level, sense time |
 | E3 | [32-row study](../../sim/retention/records/20261231-033556-65322f6/summary.md) | retention bound, margin and SOA of the selected column |
-| E5 | [32-row uninterrupted hold](../../sim/retention/records/20261231-033557-65322f6/summary.md) | first read of an idle row at 30 µs |
 | E4 | [device smoke](../../sim/device-smoke/records/20261230-165915-f0212ad.md) | model loading, LV gate current, HV model gap |
+| E5 | [32-row uninterrupted hold](../../sim/retention/records/20261231-033557-65322f6/summary.md) | first read of an idle row at 30 µs |
 
 E3 and E5 confirm on every unit, by a measured parameter of each MOS library,
 that the model sections of its process label ran. They reproduce the data of the
@@ -70,7 +70,13 @@ aligned 14 µs frame, with a 20 ns clock and one row per cycle after the first.
   multiplexer.
 - The cost is a second set of 64 sense amplifiers and row drivers. That area is
   unmeasured.
-- A slower clock does not fit: 40 MHz gives 5.9 %.
+- A slower clock does not fit. Holding the 15 µs rewrite deadline and the 33
+  cycle burst fixed, 15 µs is 600 cycles at 40 MHz. With the 50-cycle start
+  window the frame is at most 550 cycles and overhead at least 6.0 %; with no
+  window at all it is still 5.5 %. (Keeping the 700-cycle frame instead would
+  hold 4.71 % but stretch the rewrite interval to 18.75 µs.)
+- The 50 MHz figures are conditional: sense, precharge and overlapping
+  write-back at a 20 ns cycle are not simulated (target spec, section 6).
 
 ## Operating envelope
 
@@ -89,7 +95,8 @@ aligned 14 µs frame, with a 20 ns clock and one row per cycle after the first.
   cell couples to RWL and RBL, so neither history was assumed conservative: E5
   reads once after 30 µs. It passes, with margins 0.3 to 11 mV below E3's (worst
   669 mV against 670 mV). Both are therefore part of the definition of
-  `T_ret,worst`.
+  `T_ret,worst`. The 3 ms (−40 °C) and 1 ms (27 °C) figures come from E3 alone
+  and are sequential-read results, not bounds.
 - **RBL excursion.** At `VDD` = 1.32 V and −0.3 V idle WWL, E3 records a
   released RBL peak of 1.3470 V on the stored-1 column (`rbl_d1h1-0`) and
   1.3325 V on the stored-0 column (`rbl_d0h1-0`). Both lines couple to the
@@ -107,7 +114,8 @@ aligned 14 µs frame, with a 20 ns clock and one row per cycle after the first.
   stored-0 write transistor `Xmw_d0h1` (pair `sn_d0h1-wwl_d0h1`). WWL is its
   gate and SN its source, leaving about 27 mV against the documented 1.65 V
   LV `|VGS|` limit. Rail regulation is a design risk. The generators' area
-  and power are unmeasured.
+  and power are unmeasured. Only the nominal levels are simulated, so the
+  0.33 V magnitude endpoints are pending qualification.
   [E3 transistor terminals](../../sim/retention/records/20261231-033556-65322f6/gc3t_lv_1.32v.cir.gz)
 - **Refresh.** 0.5 × 30 µs = 15 µs. The factor of two is derating, not a
   statistical analysis.
@@ -134,6 +142,9 @@ otherwise.
   between rewrites are not simulated either.
 - Read times are a coarse grid (10, 30, 100 µs …): the failure lies somewhere in
   (30, 100] µs.
+- WWL rail tolerance: neither endpoint of either rail is simulated.
+- The 20 ns refresh pipeline: the bench's closest RWL edges are 30 ns apart and
+  it has no concurrent write.
 - Nominal capacitance extraction only: no extraction corners, contact coupling,
   wire resistance or neighbour-column coupling (E1, E2).
 - Ideal drivers and rails, assumed 2 fF sense load, no sense amplifier.

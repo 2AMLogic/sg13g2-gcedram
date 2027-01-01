@@ -35,16 +35,23 @@ the drawn `gc3t_lv` tile of [`layout/bitcell/`](../layout/bitcell/).
 The WWL therefore swings 1.68 V, 1.80 V and 1.92 V at 1.08, 1.20 and 1.32 V.
 Both extra rails are required. A 0 V idle WWL is not an allowed operating mode,
 and a single-supply (no boost) macro is a target only.
-The 0.03 V allowances are SOA ceilings. Retention and read margin are
-evaluated at the nominal WWL levels only, so rail tolerance, ripple and droop
-must be covered by post-layout evidence.
+The 0.03 V allowances are SOA ceilings, not qualified operating points. SOA,
+retention and read margin are evaluated at the nominal WWL levels only.
+**The `VDD` + 0.33 V and −0.33 V endpoints are pending qualification:** at
+`VDD` = 1.32 V the nominal levels already reach 1.6235 V across the write
+transistor's gate and source, 26.5 mV below the 1.65 V limit, and the storage
+node moves with the rails, so the effect of a 30 mV excursion is not known.
+Before a rail may use its allowance, the macro must check every terminal pair
+with both rails at both ends of their ranges (section 7). Rail tolerance, ripple
+and droop must also be covered by post-layout retention and read-margin
+evidence.
 
 The RBL row bounds what a driver applies, not the node voltage once the line is
 released. A floating RBL is moved by coupling from the RWL edge and may leave
 the 0 V to `VDD` range; its excursion is limited by terminal SOA (below), checked
 on every RBL terminal pair at every accepted timestep, not only at the sense
 instant. In the 32-row record the selected configuration peaks at 1.347 V at
-`VDD` = 1.32 V, against 1.65 V, and goes no lower than −15 mV at any recorded
+`VDD` = 1.32 V, against 1.65 V, and goes no lower than −15.2 mV at any recorded
 sample instant. The sense amplifier and precharge circuit must tolerate this.
 
 ### Terminal SOA
@@ -117,8 +124,13 @@ offset, noise and reference error must together fit inside it.
 [`20261231-033556-65322f6`](../sim/retention/records/20261231-033556-65322f6/summary.md). Protocol: 5 ns write at the WWL levels
 of section 3; RBL precharged to `VDD`; sensed 16 ns after the RWL edge; 2 fF
 assumed sense-amplifier load. It is set at 125 °C (next evaluated time, 100 µs,
-fails). The shortest retention is 3 ms at −40 °C and 1 ms at 27 °C. The worst
-margin up to 30 µs is 670 mV, at `ss`, −40 °C, 1.08 V.
+fails). The worst margin up to 30 µs is 670 mV, at `ss`, −40 °C, 1.08 V.
+
+In the same record, the shortest retention over the points at −40 °C is 3 ms,
+and at 27 °C is 1 ms. These two figures are **sequential-read results only**: no
+first read after an uninterrupted hold has been simulated at either time, so
+they do not meet step 4, are not retention bounds, and must not be used to
+lengthen the refresh period.
 
 The first read after an uninterrupted 30 µs hold passes at all 45 points
 (record [`20261231-033557-65322f6`](../sim/retention/records/20261231-033557-65322f6/summary.md)):
@@ -158,8 +170,18 @@ Scheduling assumptions that the refresh controller must meet:
 - Write-back restores the stored polarity (the read is inverting).
 
 Read timing within 20 ns: RBL precharge released 1 ns before the RWL edge,
-sense 16 ns after it, leaving 3 ns for sense resolution and precharge. That
-3 ns has **not** been simulated, nor has a read concurrent with a write.
+sense 16 ns after it, leaving 3 ns for sense resolution and precharge.
+
+**The 50 MHz budget is conditional.** The clock, the 33-cycle burst, its
+overhead and the at-rate refresh that the 15 µs period relies on have not been
+demonstrated. The column bench's closest RWL edges are 30 ns apart and it has
+no concurrent write. At 20 ns spacing, its precharge control would finish
+turning on 18.05 ns after an RWL edge and start releasing at 19 ns, fully on for
+only 0.95 ns. The macro must show, over the PVT points and mismatch samples of
+section 5, sensing, RBL precharge and the overlapping write-back of the previous
+row at a 20 ns cycle (section 7). If it cannot, a new decision record must
+revise the clock or the organization; the refresh period and overhead limits
+are not to be relaxed to fit.
 
 ### Port handshake during refresh
 
@@ -192,5 +214,7 @@ The caller gets no advance notice of a burst and must not predict one from the
 | Capacitance extraction | interior bit of the repeating tile, nominal | full macro with wire resistance and corners |
 | Post-extraction loaded-column read margin ≥ 100 mV over section 5 | cell capacitances in a schematic column | extracted column with real drivers, precharge, sense amplifier and reference |
 | Terminal SOA | column bench | all macro devices, including drivers and rail generators |
+| WWL rail endpoints | nominal levels only | terminal SOA on all devices with both WWL rails at both ends of their section 3 ranges |
+| 20 ns refresh pipeline | none | post-layout simulation of consecutive reads 20 ns apart, each row written back while the next is read, showing sense resolution, RBL precharge, read margin, restored storage level and terminal SOA |
 | Refresh schedule and overhead | section 6 cycle counts | RTL checks one 33-cycle burst per aligned 700-cycle frame, counts blocked edges, and checks the 750-cycle rewrite deadline for every row at both extremes of burst start delay |
 | Port handshake | section 6 interface contract | RTL checks acceptance and ordered read responses across stalls. A same-address read/write with `ready` high returns the new word and updates memory. With `ready` low, neither request is accepted. |
