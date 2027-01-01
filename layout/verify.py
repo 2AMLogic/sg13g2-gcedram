@@ -249,10 +249,8 @@ def magic_gate_area_control(scratch: Path) -> tuple[Path, float]:
     return control / "ihp-sg13g2.magicrc", float(rule[2])
 
 
-def extract_magic(gds: Path, top: str, cell, bits, rec: Path | None, scratch: Path, *,
-                  rc: Path | None = None, suffix: str = ""):
-    work = scratch / f"magic-{top}{suffix}"
-    work.mkdir()
+def prepare_magic_gds(gds: Path, top: str, out: Path) -> Path:
+    """Write the copy of a tile that Magic reads, with poly text moved to the pin layer."""
     # magic reads poly pin text on GatPoly.pin (5/2), not GatPoly.label (5/1)
     ly = kdb.Layout()
     ly.read(str(gds))
@@ -260,9 +258,16 @@ def extract_magic(gds: Path, top: str, cell, bits, rec: Path | None, scratch: Pa
     for t in ly.cell(top).shapes(src).each(kdb.Shapes.STexts):
         ly.cell(top).shapes(dst).insert(t.text)
     ly.cell(top).shapes(src).clear()
-    gen.write_gds(ly, work / "in.gds")
+    gen.write_gds(ly, out)
+    return out
+
+
+def extract_magic(prepared: Path, top: str, cell, bits, rec: Path | None, scratch: Path, *,
+                  rc: Path | None = None, suffix: str = ""):
+    work = scratch / f"magic-{top}{suffix}"
+    work.mkdir()
     (work / "ext.tcl").write_text(
-        f"gds readonly true\ngds rescale false\ngds read in.gds\nload {top}\n"
+        f"gds readonly true\ngds rescale false\ngds read {{{prepared}}}\nload {top}\n"
         "select top cell\nextract all\nquit -noprompt\n")
     rc = rc or MAGIC_DIR / "ihp-sg13g2.magicrc"
     run(["magic", "-dnull", "-noconsole", "-rcfile", rc, "ext.tcl"], cwd=work,
@@ -516,6 +521,8 @@ def main() -> None:
             top6 = gen.cell_name(cell, 6, 6)
             gds6 = scratch / f"{top6}.gds"
             gen.write_gds(gen.build(cell, 6, 6), gds6)
+            magic4 = prepare_magic_gds(ROOT / gds, top, scratch / f"{top}.magic-in.gds")
+            magic6 = prepare_magic_gds(gds6, top6, scratch / f"{top6}.magic-in.gds")
 
             res = {"gds_sha256": hashlib.sha256((ROOT / gds).read_bytes()).hexdigest(),
                    "area": subarray_area(cell, rec, scratch, bad),
@@ -523,9 +530,9 @@ def main() -> None:
                    "lvs": lvs(gds, top, cell, rec, scratch)}
             k4, command, lateral, omitted = extract_klt(gds, top, cell, interior(4, 4), rec, scratch)
             k6, _, _, _ = extract_klt(str(gds6), top6, cell, interior(6, 6), None, scratch)
-            m4 = extract_magic(ROOT / gds, top, cell, interior(4, 4), rec, scratch)
-            m6 = extract_magic(gds6, top6, cell, interior(6, 6), None, scratch)
-            m4_control = extract_magic(ROOT / gds, top, cell, interior(4, 4), rec, scratch,
+            m4 = extract_magic(magic4, top, cell, interior(4, 4), rec, scratch)
+            m6 = extract_magic(magic6, top6, cell, interior(6, 6), None, scratch)
+            m4_control = extract_magic(magic4, top, cell, interior(4, 4), rec, scratch,
                                        rc=magic_control_rc, suffix="-no-fet-gate-area")
             gate_area_delta = magic_gate_area_delta(m4, m4_control, top, expected_gate_area_ff)
             klt_mean = mean(k4)
