@@ -38,7 +38,7 @@ MAGIC_DIR = PDK / "libs.tech" / "magic"
 MAGIC_EXTRACT_TECH = "ihp-sg13g2-extract.tech"
 NATIVE = {"main": "ihp-sg13g2.drc", "maximal": "rule_decks/sg13g2_maximal.drc"}
 # 6T SRAM references, um^2/bit (sources in issue #7; issue #1 picks the binding one)
-SRAM_6T = {"foundry_RM_IHPSG13": 3.50, "sg13g2_sram_drawn": 10.346}
+SRAM_6T = {"foundry_RM_IHPSG13": 2.810 * 1.070, "sg13g2_sram_drawn": 10.346}
 # Carried into every record. Re-read these when the pin or the PDK changes.
 LIMITATIONS = [
     "klt (pinned sg13g2 deck) has no GatPoly, diffusion or contact capacitance, so its WWL and 3T "

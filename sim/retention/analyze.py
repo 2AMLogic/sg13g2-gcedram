@@ -24,7 +24,8 @@ from pathlib import Path
 import gen
 
 HERE = Path(__file__).resolve().parent
-THRESHOLD_V = 0.100     # provisional: the target table is DRAFT (#1)
+THRESHOLD_V = 0.100     # required read margin: spec/target-spec.md section 5
+THRESHOLD_STATUS = "required, spec/target-spec.md section 5"
 # psp103.osdi built by sim/tools/build_osdi.py from the pinned sources
 # (sim/device-smoke/records/20261230-165915-f0212ad.md).
 OSDI_SHA256 = "2e4299c4683997e26469410dc1ab36b02ced924b1ac0972d6c4eae360e1fc796"
@@ -149,13 +150,77 @@ def run_scope(requests: dict) -> dict:
     if (first["processes"] != [f"mos_{p}" for p in gen.PROCESSES]
             or first["temperature_c"] != list(gen.TEMPS)):
         raise Bad("the requests do not cover the 45-point PVT grid")
+    selected = gen.request("gc3t_lv", 1.2, "", 1, 0)["corners"]["process"]
+    for stem, request in requests.items():
+        if request["corners"]["process"] != selected:
+            raise Bad(f"{stem}: a process label does not select its mismatch sections")
     return first["monte_carlo"]
 
 
-def check_executed(report: dict, mc: dict) -> dict:
-    """The seed and sampling the job ran must be the ones its request states."""
-    ran = report["environment"]["monte_carlo"]
-    if any(ran.get(key) != value for key, value in mc.items()):
+def load_scope(run: Path) -> tuple[list, list]:
+    """Set the column depth and read times from the manifest; return candidates and stems.
+
+    Every job of every intended candidate must be present, whatever files survive.
+    """
+    path = run / gen.MANIFEST
+    if not path.exists():
+        raise Bad(f"{path} is missing: the intended scope of the run is unknown")
+    scope = json.loads(path.read_text())
+    candidates, rows = scope["candidates"], scope["rows"]
+    if not candidates or set(candidates) - set(gen.CANDIDATES):
+        raise Bad(f"bad candidate set {candidates}")
+    if type(rows) is not int or rows < 1:
+        raise Bad(f"bad column depth {rows}")
+    stems = [gen.stem(c, v) for c in candidates for v in gen.SUPPLIES]
+    missing = [f"{s}.{ext}" for s in stems for ext in ("json", "cir")
+               if not (run / f"{s}.{ext}").exists()]
+    if missing:
+        raise Bad(f"intended jobs are missing: {', '.join(missing)}")
+    times = scope["read_times_s"]
+    try:
+        gen.read_pulses(times)
+    except (TypeError, ValueError, OverflowError) as err:
+        raise Bad(f"{path}: invalid read schedule: {err}") from err
+    gen.ROWS, gen.READ_TIMES = rows, tuple(times)
+    return candidates, stems
+
+
+def check_protocol(stem: str, request: dict, deck: str) -> None:
+    """Bind a job's actual stimulus and sample instants to the manifest."""
+    candidate, supply = stem.rsplit("_", 1)
+    if deck != gen.netlist(candidate, float(supply[:-1])):
+        raise Bad(f"{stem}: netlist differs from the manifest's column or read stimulus")
+    if request["netlist"] != f"{stem}.cir" or request["analysis"] != gen.transient_analysis():
+        raise Bad(f"{stem}: requested netlist or transient differs from the manifest")
+    cards = {m["name"].lower(): m.get("spice") for m in request["measurements"]}
+    expected = gen.measurements() + gen.soa_measurements(deck)
+    if len(cards) != len(request["measurements"]) or any(
+            cards.get(m["name"]) != m["spice"] for m in expected):
+        raise Bad(f"{stem}: measurement cards differ from the manifest's protocol")
+
+
+def request_identity(request: dict) -> str:
+    """Reproduce klt sim's environment.request_identity for generated jobs."""
+    # klt checks the corner grid separately and omits dispatch settings.
+    definition = {k: v for k, v in request.items()
+                  if k not in ("corners", "exclude", "backend", "remote", "batch")}
+    options = dict(definition.pop("options", {}))
+    options.pop("require_pdk_match", None)
+    if options:
+        definition["options"] = options
+    definition["measurements"] = [{k: v for k, v in m.items() if k != "on_unreached"}
+                                  for m in request["measurements"]]
+    encoded = json.dumps(definition, sort_keys=True, separators=(",", ":")).encode()
+    return "sha256:" + hashlib.sha256(encoded).hexdigest()
+
+
+def check_executed(report: dict, request: dict) -> dict:
+    """Check the measured request definition as well as its executed sampling."""
+    env = report["environment"]
+    if env.get("request_identity") != request_identity(request):
+        raise Bad("the report is for another request definition")
+    ran = env["monte_carlo"]
+    if any(ran.get(key) != value for key, value in request["monte_carlo"].items()):
         raise Bad("the report's Monte Carlo seed or scope differs from the request")
     return report
 
@@ -164,11 +229,30 @@ def finite(x) -> bool:
     return isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x)
 
 
-def collect(stem: str, corners: list, required: set, samples: int) -> tuple[dict, list]:
+def sections_problem(corner: dict, values: dict, pins: dict) -> str | None:
+    """Why this unit is not shown to have run its label's LV and HV sections."""
+    process = corner["process"].removeprefix("mos_")
+    if any(abs(values[node] - want) > 1e-4
+           for node, want in gen.SECTION_VALUES[process].items()):
+        return "executed model sections differ from the process label"
+    # Newer simulator reports also name the sections and libraries; check them too.
+    ran = corner.get("process_sections")
+    if ran is not None and ran != [f"mos_{process}_mismatch"] * 2:
+        return "reported model sections differ from the process label"
+    libs = corner.get("process_section_lib_sha256")
+    if libs is not None and libs != [
+            pins.get(f"libs.tech/ngspice/models/cornerMOS{kind}.lib") for kind in ("lv", "hv")]:
+        return "reported section libraries are not the pinned files"
+    return None
+
+
+def collect(stem: str, corners: list, required: set, samples: int,
+            pins: dict) -> tuple[dict, list]:
     """Units by (process, temperature) and index, plus every completeness problem."""
     expected = {(f"mos_{p}", t, i) for p in gen.PROCESSES for t in gen.TEMPS
                 for i in range(samples)}
     seen, units, errors = set(), {}, []
+    required = required | set(gen.SECTION_PROBES)
     for c in corners:
         unit = (c["process"], c["temperature_c"], c["monte_carlo"]["sample_index"])
         v = lower_names(c["measurements"])
@@ -176,7 +260,8 @@ def collect(stem: str, corners: list, required: set, samples: int) -> tuple[dict
         problem = ("unexpected unit" if unit not in expected else
                    "duplicated unit" if unit in seen else
                    "status" if c["status"] != "pass" else
-                   "missing or non-finite measurement" if bad else None)
+                   "missing or non-finite measurement" if bad else
+                   sections_problem(c, v, pins))
         seen.add(unit)
         if problem:
             errors.append({"stem": stem, "corner": c["corner_id"], "sample": unit[2],
@@ -206,7 +291,7 @@ def analyze(reports: dict, netlists: dict, pins: dict, samples: int):
         limits, partners = soa_limits(netlists[stem])
         required = {m["name"].lower()
                     for m in gen.measurements() + gen.soa_measurements(netlists[stem])}
-        units, problems = collect(stem, report["corners"], required, samples)
+        units, problems = collect(stem, report["corners"], required, samples, pins)
         del report
         errors += problems
         for by_index in units.values():
@@ -275,13 +360,13 @@ def seconds(t: float | None) -> str:
         return "0"
     for unit, scale in (("ms", 1e-3), ("us", 1e-6), ("ns", 1e-9)):
         if t >= scale * 0.999:
-            return f"{t / scale:.0f} {unit}"
-    return f"{t:g} s"
+            return f"{gen.fmt(t / scale)} {unit}"
+    return f"{gen.fmt(t)} s"
 
 
 def ret_text(p: dict) -> str:
     if p["first_fail_s"] is None:
-        return f"> {seconds(gen.READ_TIMES[-1])} (never failed)"
+        return f"{seconds(p['retention_s'])} (all evaluated reads passed)"
     if p["retention_s"] == 0:
         return f"0 (fails at first read, {seconds(p['first_fail_s'])})"
     return f"{seconds(p['retention_s'])} (fails at {seconds(p['first_fail_s'])})"
@@ -305,8 +390,8 @@ def soa_count(soa: dict, candidate: str, hold_index: int) -> int:
 def summary(points: list, soa: dict, errors: list, meta: dict) -> str:
     out = ["# Loaded-column retention and read margin", "", meta["intro"], "",
            f"Read margin = min V(RBL | data 0) - max V(RBL | data 1) over the {meta['samples']} "
-           f"mismatch samples of a PVT point. Failure threshold: **{THRESHOLD_V * 1000:.0f} mV, "
-           "provisional** (the target table is DRAFT, #1). Retention is the last read time of "
+           f"mismatch samples of a PVT point. Failure threshold: **{THRESHOLD_V * 1000:.0f} mV**, "
+           "required by section 5 of `spec/target-spec.md`. Retention is the last read time of "
            "the grid at which this and every earlier read passed; it is resolved only to that "
            "grid. **HV gate current is not modeled by the PDK**, so `gc2t_hv` figures exclude "
            "HV gate leakage; the zero is not evidence of low leakage.", "",
@@ -382,16 +467,20 @@ def summary(points: list, soa: dict, errors: list, meta: dict) -> str:
     return "\n".join(out) + "\n"
 
 
-LIMITS_TEXT = """## Assumptions and limits
+def limits_text(rows: int) -> str:
+    reads = ("One read only, after an uninterrupted hold." if len(gen.READ_TIMES) == 1 else
+             "Reads are non-restoring and sequential on one storage node, so a later read "
+             "follows the earlier ones.")
+    return f"""## Assumptions and limits
 
 - One protocol, not an optimised one: write 5 ns (WWL to VDD + 0.3 V LV, VDD + 1.2 V HV), then WBL held at the level opposite the stored bit; RBL precharged to VDD through a switch, released 1 ns before the read wordline edge; sensed 1, 4 and 16 ns after it. Sense-amplifier load 2 fF (assumed). Ideal wordline, bitline and supply drivers.
-- Reads are non-restoring and sequential on one storage node, so a later read follows the earlier ones.
-- 64 rows: the selected cell and 63 unselected read devices with individual mismatch. Unselected storage nodes are held at the level written into a reference "1" cell (2T data-1 column: clamps RBL; 3T data-0 column: stack leakage) or at 0 V. The reference cell has the same write, storage and read transistors and extracted capacitances as a real one, its RBL side held at VDD. Their write devices are not instantiated (they load only the ideally driven WBL).
+- {reads}
+- {rows} rows: the selected cell and {rows - 1} unselected read devices with individual mismatch. Unselected storage nodes are held at the level written into a reference "1" cell (2T data-1 column: clamps RBL; 3T data-0 column: stack leakage) or at 0 V. The reference cell has the same write, storage and read transistors and extracted capacitances as a real one, its RBL side held at VDD. Their write devices are not instantiated (they load only the ideally driven WBL).
 - Capacitances: Magic control extraction of the interior bit (#7), nominal only, no capacitance corners, temperature or mismatch, no contact coupling; neighbour storage nodes and lines are treated as AC ground, except that the RBL coupling to the selected RWL is kept between those two driven nodes; no wire resistance. Diffusion area and perimeter are the drawn ones.
 - No adjacent-column coupling, no alternating-WBL activity during hold (the static opposite level is used), no supply noise, no sense-amplifier offset (the 100 mV threshold stands in for it).
 - The sample count is small: min/max over the samples is not a yield or sigma claim.
 - LV gate, subthreshold, GIDL and junction leakage are whatever PSP103 evaluates; **HV gate current is zero in the PDK model and is not evidence of low leakage.** `gmin` is 1e-15 S.
-- SOA is evaluated from `.meas` max/min over every accepted timestep, because the fleet runner predates `checks.terminal_voltage`. Unselected 3T internal nodes (63 per column) are bounded from their joint extrema, which can only over-state their stress."""
+- SOA is evaluated from `.meas` max/min over every accepted timestep, because the fleet runner predates `checks.terminal_voltage`. Unselected 3T internal nodes ({rows - 1} per column) are bounded from their joint extrema, which can only over-state their stress."""
 
 
 def git_head() -> str:
@@ -404,14 +493,16 @@ def main() -> None:
     ap.add_argument("run", type=Path, help="directory with the netlists, requests and out/")
     args = ap.parse_args()
     pins = json.loads((HERE.parent / "pdk.json").read_text())["model_sha256"]
-    stems = [gen.stem(c, v) for c in gen.CANDIDATES for v in gen.SUPPLIES]
+    candidates, stems = load_scope(args.run)
     reports, netlists = {}, {}
     requests = {s: json.loads((args.run / f"{s}.json").read_text()) for s in stems}
     mc = run_scope(requests)
     for stem in stems:
         path = args.run / "out" / stem / "report.json"
-        reports[stem] = lambda p=path: check_executed(json.loads(p.read_text()), mc)
+        req = requests[stem]
         netlists[stem] = (args.run / f"{stem}.cir").read_text()
+        check_protocol(stem, req, netlists[stem])
+        reports[stem] = lambda p=path, r=req: check_executed(json.loads(p.read_text()), r)
     rows, points, soa, identity, errors = analyze(reports, netlists, pins, mc["n"])
 
     now = dt.datetime.now(dt.timezone.utc)
@@ -423,10 +514,10 @@ def main() -> None:
         "samples": mc["n"],
         "intro": (f"Commit {head}, {now:%Y-%m-%d %H:%M} UTC. PDK IHP-Open-PDK v0.3.0; "
                   f"{any_id['engine']}; klt runner {any_id['runner_klt']}, client "
-                  f"{any_id['client_klt']}. 3 candidates x 45 PVT points (tt/ss/ff/sf/fs, "
+                  f"{any_id['client_klt']}. {', '.join(candidates)}; {gen.ROWS} rows; 45 PVT points (tt/ss/ff/sf/fs, "
                   f"-40/27/125 C, 1.08/1.20/1.32 V) x {mc['n']} mismatch samples, seed "
                   f"{mc['seed']} (`seed_scope: {mc['seed_scope']}`), run through `klt sim` on the Spot batch fleet."),
-        "limits": LIMITS_TEXT,
+        "limits": limits_text(gen.ROWS),
     }
     (rec / "summary.md").write_text(incomplete_summary(errors, meta) if errors
                                     else summary(points, soa, errors, meta))
@@ -454,7 +545,8 @@ def main() -> None:
     request.pop("measurements")
     record = {
         "commit": head, "created_utc": now.isoformat(), "samples": mc["n"],
-        "seed": mc["seed"], "complete": not errors, "threshold_v": THRESHOLD_V, "threshold_status": "provisional",
+        "seed": mc["seed"], "complete": not errors, "threshold_v": THRESHOLD_V, "threshold_status": THRESHOLD_STATUS,
+        "section_probe_values": gen.SECTION_VALUES,
         "read_times_s": gen.READ_TIMES, "sense_delays_s": gen.SENSE_DELAYS,
         "osdi_sha256": OSDI_SHA256, "soa_limits_v": gen.SOA_LIMITS,
         "soa_violations": None if errors else sum(e["violations"] for e in soa.values()),
